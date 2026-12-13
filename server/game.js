@@ -1,4 +1,6 @@
 'use strict';
+const { randomInt, randomUUID } = require('node:crypto');
+const secureRandom = () => randomInt(2 ** 32) / 2 ** 32;
 // Motor do jogo TrioWeb. Puro: não conhece sockets nem timers.
 // Quem chama (room.js) decide quando aplicar resolveTurn() após a pausa de exibição.
 
@@ -86,7 +88,7 @@ function computeDeal(rules, nPlayers) {
   return { hand, middle };
 }
 
-function shuffle(arr, rng = Math.random) {
+function shuffle(arr, rng = secureRandom) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -100,18 +102,23 @@ function sortHand(hand) {
 
 class Game {
   // players: [{id, name}] na ordem dos assentos
-  constructor(players, rulesInput, rng = Math.random) {
+  constructor(players, rulesInput, rng = secureRandom) {
     this.rules = sanitizeRules(rulesInput);
     const n = players.length;
     if (n < 2 || n > 6) throw new Error('O jogo aceita de 2 a 6 jogadores.');
     if (this.rules.teams && n !== 4 && n !== 6) throw new Error('O modo times precisa de 4 ou 6 jogadores.');
     const { hand, middle } = computeDeal(this.rules, n);
-    let uid = 0;
     const deck = [];
     for (let v = 1; v <= this.rules.maxNumber; v++) {
-      for (let c = 0; c < this.rules.copies; c++) deck.push({ id: ++uid, v, up: false });
+      for (let c = 0; c < this.rules.copies; c++) deck.push({ v, up: false });
     }
     shuffle(deck, rng);
+    // Identificadores independentes dos valores, exclusivos nesta partida.
+    const assigned = new Set();
+    for (const card of deck) {
+      do { card.id = randomInt(1, 2 ** 40); } while (assigned.has(card.id));
+      assigned.add(card.id);
+    }
     this.players = players.map((p, i) => ({
       id: p.id,
       name: p.name,
@@ -136,7 +143,7 @@ class Game {
     this.used = new Set();
     this.skip = new Set();
     this.swapTeams = new Set();
-    this.id = `${Date.now().toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
+    this.id = randomUUID();
     if (this.rules.teams) this.startSwap(this.players.map((p) => p.team));
   }
 
@@ -165,7 +172,7 @@ class Game {
 
   chooseSwap(playerId, cardId) {
     if (this.phase !== 'swap') throw new Error('Não é hora de trocar.');
-    if (!(playerId in this.pendingSwaps)) throw new Error('Você não troca agora.');
+    if (!Object.hasOwn(this.pendingSwaps, playerId) || this.pendingSwaps[playerId] !== null) throw new Error('Você não troca agora.');
     const p = this.player(playerId);
     if (!p.hand.some((c) => c.id === cardId)) throw new Error('Carta inválida.');
     this.pendingSwaps[playerId] = cardId;

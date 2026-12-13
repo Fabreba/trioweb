@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 process.env.PORT = 0;
+process.env.METRICS_TOKEN = require('node:crypto').randomBytes(32).toString('hex');
 process.env.REVEAL_PAUSE_MS = 50;
 const { server, rooms } = require('../server/index');
 const { io: ioc } = require('socket.io-client');
@@ -11,10 +12,17 @@ const call = (s, ev, data) => new Promise((r) => s.emit(ev, data, r));
 const nextRoom = (s) => new Promise((r) => s.once('room', r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('sala com senha, chat, regras e partida', async (t) => {
+test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   t.after(() => setTimeout(() => process.exit(0), 50));
   await new Promise((r) => (server.listening ? r() : server.once('listening', r)));
-  const a = ioc(url(), { transports: ['websocket'] }); const b = ioc(url(), { transports: ['websocket'] }); const c = ioc(url(), { transports: ['websocket'] });
+  const health = await fetch(url()+'/health');
+  assert.deepStrictEqual(await health.json(),{ok:true});
+  assert.match(health.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+  assert.equal((await fetch(url()+'/internal/metrics')).status,404);
+  const metrics = await fetch(url()+'/internal/metrics',{headers:{authorization:'Bearer '+process.env.METRICS_TOKEN}});
+  assert.equal(metrics.status,200);
+  assert.equal((await metrics.json()).rooms,0);
+  const a = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} }); const b = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} }); const c = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} });
     const created = await call(a, 'create', { name: 'Ana', password: 'segredo' });
   assert.ok(created.ok);
   const bad = await call(b, 'join', { name: 'Beto', code: created.code, password: 'errada' });
@@ -40,11 +48,13 @@ test('sala com senha, chat, regras e partida', async (t) => {
   const room = rooms.get(created.code);
   room.members.forEach((m, i) => { sockets[m.id] = [a, b, c][i]; });
   const cur = sockets[turnId];
-  const r1 = await call(cur, 'reveal', { type: 'middle', idx: 0 });
+  const r1 = await call(cur, 'reveal', { type:'middle', idx:0, game:v.game.id, round:0, step:0 });
   assert.ok(r1.ok, r1.error);
+  assert.equal((await call(cur,'reveal',{type:'middle',idx:1,game:v.game.id,round:0,step:0})).ok,false);
+  assert.equal(room.game.revealed.length,1);
   // não-vez não joga
   const other = [a, b, c].find((s) => s !== cur);
-  assert.strictEqual((await call(other, 'reveal', { type: 'middle', idx: 1 })).ok, false);
+  assert.strictEqual((await call(other, 'reveal', { type:'middle', idx:1, game:v.game.id, round:0, step:1 })).ok, false);
   const deadline = room.turnDeadline;
   const bid = { game:v.game.id, round:v.game.round, ids:v.game.middle.slice(0,3).map(c => c.id) };
   assert.equal((await call(cur,'cartada',bid)).ok,false);
@@ -55,11 +65,20 @@ test('sala com senha, chat, regras e partida', async (t) => {
   const tokenB = room.members[1].token;
   b.disconnect();
   await wait(50);
-  const b2 = ioc(url(), { transports: ['websocket'] });
+  const b2 = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} });
   const back = await call(b2, 'join', { code: created.code, token: tokenB });
   assert.ok(back.ok);
   assert.strictEqual(back.playerId, room.members[1].id);
-  [a, b2, c].forEach((s) => s.disconnect());
+  assert.notEqual(back.token,tokenB);
+  const replacement = ioc(url(), { transports:['websocket'], extraHeaders:{Origin:url()} });
+  assert.equal((await call(replacement,'join',{code:created.code,token:tokenB})).ok,false);
+  const resumed = await call(replacement,'join',{code:created.code,token:back.token});
+  assert.ok(resumed.ok);
+  assert.equal((await call(b2,'chat','sessão anterior')).ok,false);
+  assert.equal((await call(replacement,'create',{name:'outra'})).ok,false);
+  assert.ok((await call(replacement,'leave')).ok);
+  assert.equal((await call(replacement,'join',{code:created.code,token:resumed.token})).ok,false);
+  [a, b2, c, replacement].forEach((s) => s.disconnect());
   server.close();
   setTimeout(() => process.exit(0), 100);
 });
