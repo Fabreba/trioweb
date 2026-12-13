@@ -52,7 +52,7 @@ function findTrio(g, v) {
     let acted = false;
     const mi = g.middle.findIndex((c) => c && !c.up && c.v === v);
     if (mi >= 0) { g.reveal(me.id, { type: 'middle', idx: mi }); acted = true; continue; }
-    for (const p of g.players) {
+    for (const p of g.players.filter((q) => q !== me)) {
       for (const end of ['low', 'high']) {
         const i = g.edgeIndex(p, end);
         if (!acted && i >= 0 && p.hand[i].v === v) { g.reveal(me.id, { type: 'hand', playerId: p.id, end }); acted = true; }
@@ -125,8 +125,8 @@ test('times: troca secreta inicial', () => {
   assert.strictEqual(g.players[0].hand.length, 9);
 });
 
-test('não pode revelar a própria mão quando desativado', () => {
-  const g = new Game(P(3), { allowOwnHand: false });
+test('nunca pode revelar a própria mão', () => {
+  const g = new Game(P(3), { allowOwnHand: true });
   const me = g.current();
   assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: me.id, end: 'low' }));
 });
@@ -162,4 +162,19 @@ test('casual friendly: carta revelada da mão continua visível, centro não', (
   off.resolve();
   const t2 = off.players.find((p) => p !== m2 && p !== o2);
   assert.strictEqual(off.viewFor(t2.id).players.find((p) => p.id === o2.id).hand[0].v, null);
+});
+
+test('revelar a maior/menor da mesma mão várias vezes pega cartas diferentes e para no erro ou na trinca', () => {
+  for (let k = 0; k < 300; k++) {
+    const g = new Game(P(3), {});
+    const me = g.current();
+    const tgt = g.players.find((p) => p !== me);
+    const end = k % 2 ? 'low' : 'high';
+    const ids = [];
+    let r;
+    do { r = g.reveal(me.id, { type: 'hand', playerId: tgt.id, end }); ids.push(g.revealed.at(-1).cardId); } while (r.result === 'continue');
+    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.ok(ids.length <= 3);
+    assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: tgt.id, end }));
+  }
 });

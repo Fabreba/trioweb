@@ -23,7 +23,7 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 ## Regras (padrão)
 
 - 36 cartas de 1 a 12, três de cada. Mãos ordenadas da menor para a maior; o resto fica virado no centro.
-- Na sua vez, revele uma carta de cada vez: qualquer carta do centro, ou a menor/maior de qualquer mão (inclusive a sua).
+- Na sua vez, revele uma carta de cada vez: qualquer carta do centro, ou a menor/maior da mão de outro jogador (nesta versão, a própria mão não pode ser revelada).
 - Três iguais: você ganha a trinca. Número diferente: a vez acaba e tudo volta ao lugar.
 - Simples: 3 trincas vencem. Picante: 2 trincas ligadas (soma ou diferença 7). A trinca de 7 vence na hora.
 - Times (4 ou 6): parceiros frente a frente, trincas compartilhadas, troca secreta de 1 carta no início e quando o adversário pontua.

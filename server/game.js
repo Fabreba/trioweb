@@ -14,7 +14,7 @@ const DEFAULT_RULES = {
   instantNumber: 7,
   handSize: 0,             // 0 = automático (tabela oficial)
   middleSize: 0,           // 0 = automático (resto do baralho, limitado pela tabela)
-  allowOwnHand: true,      // pode revelar a menor/maior da própria mão
+  allowOwnHand: false,     // desativado: ninguém revela a própria mão (pedido do anfitrião do projeto)
   turnSeconds: 0,          // 0 = sem limite de tempo
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
@@ -42,7 +42,7 @@ function sanitizeRules(input = {}) {
   r.instantNumber = clampInt(input.instantNumber, 1, r.maxNumber, Math.min(7, r.maxNumber));
   r.handSize = clampInt(input.handSize, 0, 30, 0);
   r.middleSize = clampInt(input.middleSize, 0, 60, 0);
-  r.allowOwnHand = input.allowOwnHand === undefined ? r.allowOwnHand : !!input.allowOwnHand;
+  r.allowOwnHand = false;
   r.turnSeconds = clampInt(input.turnSeconds, 0, 300, 0);
   if (r.turnSeconds > 0 && r.turnSeconds < 10) r.turnSeconds = 10;
   r.casual = !!input.casual;
@@ -210,7 +210,7 @@ class Game {
     } else if (action.type === 'hand') {
       const target = this.player(action.playerId);
       if (!target) throw new Error('Jogador inválido.');
-      if (target.id === me.id && !this.rules.allowOwnHand) throw new Error('Nesta sala não pode revelar a própria mão.');
+      if (target.id === me.id) throw new Error('Não pode revelar a própria mão.');
       const end = action.end === 'high' ? 'high' : 'low';
       const i = this.edgeIndex(target, end);
       if (i < 0) throw new Error('Essa mão não tem cartas para revelar.');
