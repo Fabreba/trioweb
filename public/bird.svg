@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 288">
+ <defs>
+  <path id="spark" d="M0-12 Q1-1 9 0 Q1 1 0 12 Q-1 1-9 0 Q-1-1 0-12" fill="#ffedb6"/>
+  <path id="leaf" d="M0 0Q-48-54 0-125Q40-65 0 0" fill="#159783"/>
+  <clipPath id="frame"><rect x="7" y="7" width="186" height="274" rx="12"/></clipPath>
+ </defs>
+ <rect width="200" height="288" rx="18" fill="#fff1cc"/>
+ <g clip-path="url(#frame)">
+  <path fill="#103e47" d="M0 0h200v288H0z"/>
+  <circle cx="100" cy="141" r="80" fill="none" stroke="#eeb351" stroke-dasharray="2 6" stroke-width="9"/>
+  <circle cx="100" cy="141" r="71" fill="#ffbc43"/>
+  <path fill="#fa7547" d="M29 141h142a71 71 0 0 1-142 0"/>
+  <use href="#spark" x="102" y="32"/><use href="#spark" x="162" y="64"/><use href="#spark" x="45" y="74"/>
+  <g transform="translate(22 283) rotate(-14)"><use href="#leaf"/><use href="#leaf" transform="rotate(47) scale(.85)"/></g>
+  <g transform="translate(154 305) rotate(33)"><use href="#leaf" transform="scale(1.3)"/><use href="#leaf" transform="rotate(-47)"/></g>
+  <path d="M20 263Q47 204 45 144C42 75 105 76 119 107L121 152Q113 203 84 218L60 267Z" fill="#082331"/>
+  <path d="M108 100C73 89 58 122 81 149Q100 166 93 186Q128 166 116 109Z" fill="#fff2ca"/>
+  <path d="M105 103Q193 79 182 151Q170 135 151 136L115 139Z" fill="#ff642b"/>
+  <path d="M105 103Q161 86 177 115L111 124Z" fill="#ffdb57"/>
+  <path d="M163 102Q187 111 182 151L161 137Q176 119 163 102" fill="#102636"/>
+  <path d="M114 124L169 120" stroke="#782d24" stroke-width="2"/>
+  <circle cx="91" cy="119" r="12" fill="#31b6b0"/><circle cx="91" cy="119" r="7" fill="#082331"/><circle cx="94" cy="116" r="2.6" fill="white"/>
+  <path d="M71 152Q93 184 31 230Q33 134 71 152" fill="#125965"/>
+  <path d="M63 160Q64 184 42 204Q44 170 63 160" fill="#28ab98"/>
+  <path d="M-4 249Q91 198 215 205" fill="none" stroke="#ed8c43" stroke-width="9"/>
+  <path d="M82 211l3 9m4-11 3 10m5-11 3 10" stroke="#ffde73" stroke-width="5" stroke-linecap="round"/>
+  <path d="M0 283Q24 230 103 237Q66 278 0 283M200 164Q143 170 127 201Q171 207 200 164" fill="#68c887"/>
+  <path d="M3 280L81 244M132 199L194 168" stroke="#105556" stroke-width="2"/>
+  <use href="#spark" x="112" y="251"/>
+  <g fill="#fff1cc" font-family="Georgia,serif" font-size="48" font-weight="bold"><text x="17" y="49">7</text><text transform="rotate(180 100 144)" x="17" y="49">7</text></g>
+ </g>
+</svg>
