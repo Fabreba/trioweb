@@ -16,7 +16,7 @@
 
   // ---------- util ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const hue = (v) => [0, 28, 45, 95, 145, 170, 195, 215, 245, 275, 300, 330][(v - 1) % 12];
+  const hue = v => [165, 2, 35, 263, 330, 97, 45, 20, 204, 73, 186, 233][(v - 1) % 12];
   function toast(msg, kind = 'err') {
     $toast.textContent = msg;
     $toast.className = `toast ${kind}`;
@@ -46,6 +46,9 @@
     return out;
   }
 
+  const fauna = ['Beija-flor','Arara-vermelha','Macaco-de-cheiro','Preguiça','Boto','Jacaré',
+    'Tucano','Onça','Harpia','Sucuri','Borboleta','Arara-azul'];
+
   function cardHTML(v, opts = {}) {
     const { cls = '', action = '', rules, title = '', small = false, cid = null, extra = '' } = opts;
     const attrs = (action ? ` data-act="${esc(action)}" role="button" tabindex="0"` : '') + (cid != null ? ` data-cid="${cid}"` : '') + extra;
@@ -55,14 +58,48 @@
     }
     const links = rules && rules.mode === 'spicy' ? linksOf(v, rules) : [];
     const special = rules && rules.instantWin && v === rules.instantNumber;
-    return `<div class="card face ${small ? 'sm' : ''} ${special ? 'special' : ''} ${cls}" style="--h:${hue(v)}"${attrs}${t}>
-      <span class="corner tl">${v}</span><span class="num">${v}</span>
+    const animal = fauna[v - 1];
+    const description = [title, v, animal, special && 'vitória imediata', links.length && 'liga com ' + links.join(', ')].filter(Boolean).join(', ');
+    return `<div aria-label="${esc(description)}" class="card face ${small ? 'sm' : ''} ${special ? 'special' : ''} ${cls}" style="--h:${hue(v)}"${attrs}${t}>
+      ${animal && !small ? `<i aria-hidden="true" class="animal" style="background-position:${(v-1)*100/11}% 0"></i>` : ''}<span class="num">${v}</span>
       ${links.length && !small ? `<span class="links" title="Ligada com ${links.join(', ')}">⟷ ${links.join('·')}</span>` : ''}
       ${special && !small ? '<span class="star">★</span>' : ''}
     </div>`;
   }
 
   // ---------- telas ----------
+  function preferences() {
+    return `<button id="prefsBtn" class="btn sm">Ajustes</button>
+      <dialog id="prefs"><form method="dialog">
+        <h2>Som e acessibilidade</h2>
+        <label><input type="checkbox" id="jazz"> Jazz de fundo</label>
+        <label>Volume do jazz<input id="mix" type="range" min="0" max="100" value="${FX.mix}"></label>
+        <label><input type="checkbox" id="contrast"> Alto contraste e números maiores</label>
+        <label><input type="checkbox" id="still"> Reduzir movimento</label>
+        <button class="btn primary">Concluir</button>
+      </form></dialog>`;
+  }
+
+  function bindPreferences() {
+    const get = id => document.getElementById(id);
+    get('prefsBtn').onclick = () => get('prefs').showModal();
+    get('jazz').checked = FX.jazz;
+    get('jazz').onchange = e => {
+      if (e.target.checked && FX.muted) (get('soundBtn') || get('homeSound')).click();
+      FX.setJazz(e.target.checked);
+    };
+    get('mix').oninput = e => FX.setMix(+e.target.value);
+    for (const key of ['contrast','still']) {
+      const input = get(key);
+      input.checked = localStorage.getItem('trioweb.' + key) === '1';
+      document.documentElement.classList.toggle(key, input.checked);
+      input.onchange = () => {
+        localStorage.setItem('trioweb.' + key, Number(input.checked));
+        document.documentElement.classList.toggle(key, input.checked);
+      };
+    }
+  }
+
   function renderHome() {
     const params = new URLSearchParams(location.search);
     const code = (params.get('sala') || '').toUpperCase();
@@ -88,10 +125,11 @@
           <label>Senha da sala<input id="createPw" type="password" placeholder="Opcional" autocomplete="new-password"></label>
           <button class="btn accent">Criar sala <span>→</span></button>
         </form>
-        <div class="home-links"><button class="link" id="howBtn">Como jogar</button><button class="link" id="homeSound"></button></div>
+        <div class="home-links"><button class="link" id="howBtn">Como jogar</button>${preferences()}<button class="link" id="homeSound"></button></div>
       </section>
       <dialog id="guide"><form method="dialog"><button class="btn sm">Fechar</button></form>${howToHTML()}</dialog>
     </div>`;
+    bindPreferences();
     const byId = id => document.getElementById(id);
     function selectRoom(join) {
       byId('joinForm').hidden = !join;
@@ -148,6 +186,7 @@
       <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
       <p>Continue enquanto as cartas forem iguais. Se aparecerem três iguais, você ganha a <b>trinca</b>. Se aparecer um número diferente, a vez acaba e as cartas voltam para o lugar. Lembre-se do que foi revelado!</p>
       <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas (soma ou diferença 7, ex.: 2 e 5, 2 e 9). Em ambos, a <b>trinca de 7</b> vence na hora.</p>
+      <p><b>Cartada opcional</b> — Durante a vez de outra pessoa, escolha as cartas do centro ou das pontas e confirme. A primeira confirmação válida recebida pelo servidor vale na transição. Uma tentativa por pessoa. Se acertar, a trinca é sua. Se errar, perde a próxima vez. Uma escolha que não seja executada preserva a ficha.</p>
       <p><b>Times</b> (4 ou 6): parceiros ficam frente a frente, dividem as trincas e trocam uma carta em segredo no início (e de novo quando o time adversário pontua).</p>
       <p><b>Casual friendly</b> (opcional): as cartas reveladas da mão de alguém continuam viradas para cima depois da vez; as do centro voltam a ficar escondidas.</p>
       <p class="muted">O anfitrião pode mudar todas essas regras na sala.</p>
@@ -169,7 +208,7 @@
         <div class="logo-sm">Trio<span>Web</span></div>
         <div class="roominfo"><span>Sala <b id="roomCode"></b></span>
           <button class="btn sm ghost" id="copyLink" title="Copiar convite">🔗 Convidar</button></div>
-        <div class="top-actions"><button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
+        <div class="top-actions">${preferences()}<button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
       </header>
       <div class="room-body">
         <main id="main"></main>
@@ -201,6 +240,7 @@
       history.replaceState(null, '', '/');
       renderHome();
     };
+    bindPreferences();
     const sb = document.getElementById('soundBtn');
     const paintSound = () => { sb.textContent = FX.muted ? '🔇' : '🔊'; sb.title = FX.muted ? 'Ligar sons' : 'Silenciar'; };
     paintSound();
@@ -298,6 +338,7 @@
         ${R.mode === 'simple' ? num('triosToWin', 'Trincas para vencer', 1, 10) : num('linkedToWin', 'Trincas ligadas para vencer', 2, 4)}
         ${R.mode === 'spicy' ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
         ${chk('casual', 'Casual friendly', 'Cartas reveladas das mãos ficam viradas para cima (as do centro não)')}
+        ${chk('cartada', 'Cartada', 'Uma vez por partida, tente uma trinca fora da sua vez. Se errar, perde a próxima vez.')}
         ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
       </div>
@@ -325,12 +366,50 @@
     }
   }
 
+  let draft = null;
+  function bidKey(g) { return g.id + ':' + g.round; }
+
+  function bidBar(g, mine) {
+    if (!mine || !g.bid || g.phase !== 'playing') return '';
+    if (g.bid.used) return g.bid.skip ? '<span class="pill warn">Cartada perdida · você pula a próxima vez</span>' : '';
+    if (g.turn === S.room.you) return '<span class="pill">Cartada disponível na vez de outro jogador</span>';
+    if (g.bid.queued) return '<span class="pill">Cartada enviada · aguardando o fim da vez</span>';
+    if (!draft) return '<button class="btn sm accent" data-act="bid">Preparar Cartada</button>';
+    return `<div class="bidbar">
+      <strong role="status">Cartada · ${draft.ids.length}/${g.rules.copies}</strong>
+      <span>Escolha o centro ou as pontas. Se errar, perde a próxima vez.</span>
+      <button data-act="undo" class="btn sm" ${!draft.ids.length ? 'disabled' : ''}>Desfazer</button>
+      <button data-act="cancel" class="btn sm">Cancelar</button>
+      <button data-act="confirm" class="btn sm accent" ${draft.ids.length === g.rules.copies ? '' : 'disabled'}>Confirmar</button>
+    </div>`;
+  }
+
   async function onMainClick(e) {
     const el = e.target.closest('[data-act],[data-seat],[data-mode]');
     if (!el || el.disabled) return;
     if (el.dataset.mode) return sendRules({ mode: el.dataset.mode });
     if (el.dataset.seat) return emit('seat', { action: el.dataset.seat, playerId: el.dataset.pid });
     const act = el.dataset.act;
+    if (act === 'bid' || act === 'undo' || act === 'cancel' || act === 'confirm' || act.startsWith('mark:')) {
+      const g = S.room.game;
+      if (act === 'bid') draft = { key: bidKey(g), ids: [] };
+      else if (!draft || draft.key !== bidKey(g) || draft.sending) return;
+      else if (act === 'cancel') draft = null;
+      else if (act === 'undo') draft.ids.pop();
+      else if (act === 'confirm') {
+        const current = draft;
+        current.sending = true;
+        const result = await emit('cartada', { game:g.id, round:g.round, ids:current.ids });
+        if (draft !== current) return;
+        if (result.ok) draft = null;
+        else current.sending = false;
+      } else draft.ids.push(Number(act.slice(5)));
+      renderGame();
+      const controls = document.getElementById('game');
+      const preferred = draft ? (draft.ids.length === g.rules.copies ? 'confirm' : 'mark:') : 'bid';
+      controls.querySelector('[data-act^="' + preferred + '"]')?.focus({ preventScroll:true });
+      return;
+    }
     if (act === 'start') return emit('start');
     if (act === 'stop') { if (window.confirm('Encerrar a partida e voltar para a sala?')) emit('stop'); return; }
     if (act === 'resetRules') return emit('rules', {});
@@ -354,6 +433,9 @@
     const g = r.game;
     const R = g.rules;
     const me = g.players.find((p) => p.id === r.you);
+    if (draft && (draft.key !== bidKey(g) || g.phase !== 'playing' || g.bid?.queued)) draft = null;
+    const marked = id => draft?.ids.includes(id);
+    const canMark = draft && draft.ids.length < R.copies;
     const myTurn = g.turn === r.you && g.phase === 'playing';
     const cur = g.players.find((p) => p.id === g.turn);
     const isHost = r.hostId === r.you;
@@ -376,7 +458,8 @@
         : `<div class="banner">Aguardando troca secreta de: ${esc(waiting)}</div>`;
     } else if (g.phase === 'resolving') {
       const o = g.lastOutcome;
-      banner = o.type === 'trio'
+      if (o.cartada) banner = `<div class="banner" role="status">Cartada de ${esc(names[o.by])}</div>`;
+      else banner = o.type === 'trio'
         ? `<div class="banner trio">✨ ${esc(names[o.by])} formou a trinca de ${o.v}!</div>`
         : `<div class="banner miss">❌ Números diferentes! As cartas voltam… memorize!</div>`;
     } else {
@@ -394,14 +477,19 @@
     const handHTML = (p, mine) => {
       const canAct = myTurn && (mine ? R.allowOwnHand : true);
       const swapMode = mine && g.phase === 'swap' && g.swap.mustChoose;
+      const available = draft ? p.hand.filter(c => !marked(c.id)) : [];
       const cards = p.hand.map((c, i) => {
         let action = '';
         let cls = c.up ? 'up' : c.open ? 'open' : '';
-        if (swapMode) { action = `swap:${c.id}`; cls += ' pick'; }
+        if (marked(c.id)) cls += ' marked';
+        else if (canMark && (!mine || R.allowOwnHand) && (c === available[0] || c === available.at(-1))) {
+          action = 'mark:' + c.id;
+          cls += ' pick';
+        } else if (swapMode) { action = `swap:${c.id}`; cls += ' pick'; }
         else if (canAct && !c.up && i === p.lowIdx) { action = `low:${p.id}`; cls += ' pick'; }
         else if (canAct && !c.up && i === p.highIdx) { action = `high:${p.id}`; cls += ' pick'; }
         if (mine && c.up) cls += ' shown';
-        return cardHTML(c.v, { cid: c.id, cls, action, rules: R, small: !mine, title: action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
+        return cardHTML(c.v, { cid: c.id, cls, action, rules: R, small: !mine, title: action.startsWith('mark:') ? 'Cartada, ' + p.name + (c === available[0] ? ', menor' : ', maior') : action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
       }).join('');
       const btns = canAct && p.lowIdx >= 0 && !swapMode ? `<div class="hand-btns"><button class="btn sm" data-act="low:${p.id}">⬇ Menor</button><button class="btn sm" data-act="high:${p.id}">⬆ Maior</button></div>` : '';
       return `<div class="hand ${mine ? 'mine' : ''}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
@@ -423,10 +511,11 @@
       </div>`;
     };
 
+    const middleAction = c => canMark && !marked(c.id) ? 'mark:' + c.id : '';
     const middleHTML = g.middle.length
       ? `<div class="middle">${g.middle.map((c, i) => c === null
         ? '<div class="card empty"></div>'
-        : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, title: `Carta do centro ${i + 1}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
+        : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${marked(c.id) ? 'marked' : (myTurn && !c.up || middleAction(c)) ? 'pick' : ''}`, title: `Carta do centro ${i + 1}`, action: myTurn && !c.up ? `mid:${i}` : middleAction(c), rules: R })).join('')}</div>`
       : '';
 
     const teamsBoard = R.teams
@@ -440,6 +529,7 @@
         <div class="game-top">${banner}${timer}</div>
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
+        ${bidBar(g, me)}
         <div class="board">
           <div class="felt" data-count="${others.length}">
             <div class="ring">${others.map((p, i) => seatHTML(p, i, others.length)).join('')}</div>
@@ -473,7 +563,7 @@
   // ---------- animações e sons a partir das mudanças de estado ----------
   function addAnim(el, cls, delayMs = 0) {
     if (!el) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (FX.reduce()) return;
     el.style.animationDelay = delayMs ? `${delayMs}ms` : '';
     el.classList.remove(cls);
     void el.offsetWidth;
@@ -507,11 +597,20 @@
     const $$ = (sel) => document.querySelectorAll(sel);
     if (!pg) {
       // partida nova: distribuir cartas
-      const cards = $('#game .card');
+      const cards = document.querySelectorAll('#game .card');
       const step = Math.min(24, 640 / Math.max(1, cards.length - 1));
       sfx.shuffle((cards.length - 1) * step / 1000);
       cards.forEach((el, i) => addAnim(el, 'deal', i * step));
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
+      return;
+    }
+    if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
+      toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
+    if (g.phase === 'resolving' && g.lastOutcome?.cartada) {
+      if (pg.lastOutcome !== null && pg.lastOutcome?.cartada && pg.phase === 'resolving') return;
+      const { by, type } = g.lastOutcome;
+      const name = g.players.find(p => p.id === by).name;
+      FX.showBid(name, g.revealed.map(c => cardHTML(c.v, { rules:g.rules })).join(''), type === 'trio', g.revealed[0].v);
       return;
     }
     // novas revelações
@@ -596,6 +695,7 @@
   // ---------- socket ----------
   socket.on('room', (room) => {
     const prev = S.room;
+    if (room.game?.phase !== 'resolving' || !room.game.lastOutcome?.cartada) FX.closeBid();
     S.room = room;
     if (S.view !== 'room') return;
     renderRoom();

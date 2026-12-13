@@ -17,6 +17,7 @@ const DEFAULT_RULES = {
   allowOwnHand: true,      // pode revelar a menor/maior da própria mão
   turnSeconds: 0,          // 0 = sem limite de tempo
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
+  cartada: false,
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
 
@@ -32,6 +33,7 @@ function clampInt(v, min, max, def) {
 function sanitizeRules(input = {}) {
   const r = { ...DEFAULT_RULES };
   if (input.mode === 'spicy' || input.mode === 'simple') r.mode = input.mode;
+  r.cartada = input.cartada === true;
   r.teams = !!input.teams;
   r.maxNumber = clampInt(input.maxNumber, 4, 20, r.maxNumber);
   r.copies = clampInt(input.copies, 2, 4, r.copies);
@@ -129,6 +131,11 @@ class Game {
     this.lastOutcome = null; // {type:'trio'|'miss', v?, by}
     this.winner = null; // {team, reason, playerIds}
     this.log = [];
+    this.round = 0;
+    this.bids = new Map(); // ordem de confirmação no servidor
+    this.used = new Set();
+    this.skip = new Set();
+    this.swapTeams = new Set();
     this.id = `${Date.now().toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
     if (this.rules.teams) this.startSwap(this.players.map((p) => p.team));
   }
@@ -240,11 +247,68 @@ class Game {
     return { result: 'continue' };
   }
 
+  // Replica as pontas acessíveis depois de recolher as revelações normais.
+  // A aposta guarda as cartas exatas, nunca substitui uma ponta removida.
+  locateBid(by, ids) {
+    if (!Array.isArray(ids) || ids.length !== this.rules.copies || new Set(ids).size !== ids.length) return null;
+    const hands = this.players.filter(p => p.id !== by || this.rules.allowOwnHand)
+      .map(p => ({ playerId: p.id, cards: p.hand.slice() }));
+    const picks = [];
+    for (const id of ids) {
+      const idx = this.middle.findIndex(c => c && c.id === id);
+      if (idx >= 0) {
+        picks.push({ card: this.middle[idx], from: 'middle', idx });
+        continue;
+      }
+      const hand = hands.find(h => h.cards.length && (h.cards[0].id === id || h.cards.at(-1).id === id));
+      if (!hand) return null;
+      const card = hand.cards[0].id === id ? hand.cards.shift() : hand.cards.pop();
+      picks.push({ card, from: 'hand', playerId: hand.playerId });
+    }
+    return picks;
+  }
+
+  bid(by, data) {
+    if (!this.rules.cartada || !this.player(by) || this.current().id === by || this.used.has(by) || this.bids.has(by))
+      throw new Error('Cartada indisponível.');
+    if (this.phase !== 'playing' || data?.game !== this.id || data.round !== this.round)
+      throw new Error('A vez já terminou.');
+    if (!this.locateBid(by, data.ids)) throw new Error('Seleção inválida.');
+    this.bids.set(by, data.ids.slice());
+  }
+
+  endTurn() {
+    for (const [by, ids] of this.bids) {
+      const picks = this.locateBid(by, ids);
+      if (!picks) continue;
+      this.bids.clear();
+      this.used.add(by);
+      this.revealed = picks.map(({ card, ...location }) => {
+        card.up = true;
+        if (location.from === 'hand') card.known = true;
+        return { ...location, cardId: card.id, v: card.v };
+      });
+      const v = this.revealed[0].v;
+      const hit = this.revealed.every(c => c.v === v);
+      this.lastOutcome = { by, cartada: true, type: hit ? 'trio' : 'miss', v: hit ? v : null };
+      if (!hit) this.skip.add(by);
+      this.phase = 'resolving';
+      return;
+    }
+    this.bids.clear();
+    this.advance();
+    this.phase = 'playing';
+    if (this.swapTeams.size) {
+      this.startSwap([...this.swapTeams]);
+      this.swapTeams.clear();
+    }
+  }
+
   // Aplica o resultado depois da pausa de exibição.
   resolve() {
     if (this.phase !== 'resolving') return;
-    const me = this.current();
     const out = this.lastOutcome;
+    const me = this.player(out.by);
     const ids = new Set(this.revealed.map((r) => r.cardId));
     if (out.type === 'trio') {
       for (const p of this.players) p.hand = p.hand.filter((c) => !ids.has(c.id));
@@ -260,21 +324,15 @@ class Game {
         return;
       }
       if (this.noCardsLeft()) return this.finishByCount();
-      this.advance();
       if (this.rules.teams && this.rules.swapOnScore) {
-        const others = [...new Set(this.players.map((p) => p.team))].filter((t) => t !== me.team);
-        this.startSwap(others);
-        if (this.phase === 'swap') this.addLog('Times adversários podem fazer uma nova troca.');
-      } else {
-        this.phase = 'playing';
+        for (const p of this.players) if (p.team !== me.team) this.swapTeams.add(p.team);
       }
     } else {
       for (const p of this.players) p.hand.forEach((c) => { if (ids.has(c.id)) c.up = false; });
       this.middle.forEach((c) => { if (c && ids.has(c.id)) c.up = false; });
       this.revealed = [];
-      this.advance();
-      this.phase = 'playing';
     }
+    this.endTurn();
   }
 
   // Tempo esgotado ou jogador saiu: encerra a vez como erro.
@@ -284,13 +342,16 @@ class Game {
         this.phase = 'resolving';
         this.lastOutcome = { type: 'miss', by: this.current().id };
       } else {
-        this.advance();
+        this.endTurn();
       }
     }
   }
 
   advance() {
-    this.turn = (this.turn + 1) % this.players.length;
+    this.round++;
+    do {
+      this.turn = (this.turn + 1) % this.players.length;
+    } while (this.skip.delete(this.current().id));
   }
 
   noCardsLeft() {
@@ -347,6 +408,12 @@ class Game {
       rules: this.rules,
       phase: this.phase,
       turn: this.current().id,
+      round: this.round,
+      bid: this.rules.cartada && viewer ? {
+        used: this.used.has(viewerId),
+        queued: this.phase !== 'over' && this.bids.has(viewerId),
+        skip: this.skip.has(viewerId),
+      } : null,
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,

@@ -33,3 +33,14 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 - **CI:** o GitHub Actions (`.github/workflows/ci.yml`) roda os testes e um teste de fumaça do servidor a cada push na `main` e em todo pull request.
 - **CD:** o Render publica sozinho (`autoDeployTrigger: checksPass` no `render.yaml`) somente quando os checks do commit passam. Se os testes falharem, nada vai ao ar.
 - Fluxo do dia a dia: edite, faça commit e push. Não precisa abrir o Render.
+
+## Cartada e acessibilidade
+
+Em **Regras da sala**, o anfitrião pode ativar **Cartada**. Na vez de outro jogador, use **Preparar Cartada**, marque as cartas e confirme. Selecione cartas do centro ou das pontas das mãos, respeitando as regras da sala. Cada ponta selecionada libera a próxima. A quantidade de cartas acompanha a configuração de cópias.
+
+- Vale a ordem em que o servidor recebe as confirmações válidas. Começar a selecionar não reserva lugar. A latência da conexão pode influenciar a ordem.
+- A jogada normal termina primeiro. Se encerrar a partida, nenhuma Cartada é executada. Se retirar uma das cartas selecionadas, passa a valer a próxima confirmação válida.
+- Uma única Cartada é revelada por transição. Apenas o autor dessa tentativa gasta a ficha única da partida. Um acerto pontua normalmente, sem turno extra. Um erro pula a próxima vez do autor.
+- Em times, as trocas decorrentes das duas pontuações são feitas depois da Cartada, uma vez por equipe elegível.
+
+Em **Ajustes**, cada jogador pode ativar jazz instrumental, regular seu volume, usar cartas de alto contraste com números ampliados ou reduzir o movimento. O botão de som silencia também a música. O navegador guarda essas preferências. As cartas interativas aceitam Enter ou espaço.
