@@ -44,3 +44,36 @@ Em **Regras da sala**, o anfitrião pode ativar **Cartada**. Na vez de outro jog
 - Em times, as trocas decorrentes das duas pontuações são feitas depois da Cartada, uma vez por equipe elegível.
 
 Em **Ajustes**, cada jogador pode ativar jazz instrumental, regular seu volume, usar cartas de alto contraste com números ampliados ou reduzir o movimento. O botão de som silencia também a música. O navegador guarda essas preferências. As cartas interativas aceitam Enter ou espaço.
+
+## Segurança e operação
+
+O servidor é a autoridade de cada partida. A identidade vem da conexão ativa, a visão é individual e as ações informam a partida e a rodada. Revelações também informam a etapa da vez. Reconexões giram a credencial, que fica no navegador apenas durante a sessão da aba. Após 30 minutos offline a credencial expira. Sair explicitamente revoga o acesso. Uma sala pública continua aberta a quem tiver o código. Para partidas privadas, defina uma senha e compartilhe-a separadamente.
+
+### Publicação
+
+- O protocolo mudou. Publique fora de partidas ativas e recarregue as abas após o deploy. Salas, cotas e sessões ficam na memória de uma única instância.
+- O serviço deve receber tráfego público por HTTPS/WSS. Na Render, mantenha a terminação TLS do domínio. Para desenvolvimento HTTP use localhost ou 127.0.0.1.
+- A variável opcional `ALLOWED_ORIGINS` aceita origens HTTPS exatas separadas por vírgulas, sem caminho nem barra final. Sem ela, a origem HTTPS segue o host da requisição. Configure apenas os domínios que hospedam o jogo. O cliente e o servidor usam a mesma origem.
+- Por padrão, o endereço de rede é o do par TCP. Se houver um proxy, clientes podem compartilhar a cota. Configure `TRUST_PROXY_HOPS` apenas depois de confirmar o número de saltos confiáveis, a partir da direita de X-Forwarded-For, e que não há acesso direto à origem. Não confie em cabeçalhos arbitrários.
+- A CI instala dependências com o lockfile, exige auditoria npm de produção abaixo da gravidade alta, testes e resposta saudável em /health. Configure a proteção da branch principal e o requisito do check Testes no GitHub se desejar impedir merges sem validação. Essas configurações pertencem ao administrador do repositório.
+
+### Limites iniciais por processo
+
+| Recurso | Limite |
+| --- | --- |
+| Salas e membros | 150 salas, 20 pessoas por sala, até 6 jogadores |
+| Conexões | 500 globais, 40 por endereço de rede |
+| Entrada | 40 solicitações por minuto por endereço, incluindo no máximo 8 criações e 12 verificações de senha de entrada |
+| Mensagens recebidas | 8 KiB por pacote, 30 eventos por conexão a cada 5 segundos e 300 por endereço no mesmo intervalo |
+| Chat | 300 caracteres, 8 envios por 10 segundos e intervalo mínimo de 400 ms |
+| Salas sem atividade | 30 minutos vazias ou 3 horas sem ação recebida, mais até 1 minuto de coleta |
+
+As cotas usam reposição gradual. Os valores são pontos de partida. Observe usuários em redes compartilhadas antes de ajustar. Os limites da aplicação complementam a proteção de infraestrutura. Eles não garantem disponibilidade diante de um ataque distribuído.
+
+### Monitoramento opcional
+
+Defina `METRICS_TOKEN` como segredo de ambiente na Render, com pelo menos 32 caracteres aleatórios. Não coloque o segredo no Git, em links ou no chat. Enquanto a variável estiver ausente ou curta, as rotas de monitoramento ficam desativadas.
+
+Abra `/internal/monitor.html` pelo domínio HTTPS do jogo e informe a chave. A interface só consulta dados após autenticação com Bearer em `/internal/metrics`. A página mantém a chave na memória até encerrar a consulta ou sair da página. A primeira amostra de desempenho leva até um minuto. Contadores são zerados a cada reinicialização.
+
+Os logs agregados `trio.security` sinalizam pressão de CPU, memória, atrasos do event loop, erros internos e picos de rejeições. Essas ocorrências pedem análise e não constituem prova de trapaça. O painel mede tempo de processamento do servidor, sem medir a latência de rede de cada jogador. Notificações externas dependem de integração com o provedor de logs.

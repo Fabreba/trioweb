@@ -1,9 +1,11 @@
 'use strict';
 const { monitorEventLoopDelay, performance } = require('node:perf_hooks');
+const path = require('node:path');
+const { source, Quota } = require('./security');
 const { timingSafeEqual } = require('node:crypto');
 
 function observe(app, io, rooms) {
-  const stats = { messages:0, rejected:0, limited:0, reconnects:0, disconnects:0, invalid:0, errors:0 };
+  const stats = { messages:0, alerts:0, rejected:0, limited:0, reconnects:0, disconnects:0, invalid:0, errors:0 };
   const delay = monitorEventLoopDelay({resolution:20});
   delay.enable();
   let previous = {...stats}, cpu = process.cpuUsage(), time = performance.now();
@@ -25,8 +27,8 @@ function observe(app, io, rooms) {
       limitedLastMinute: stats.limited-previous.limited
     };
     if (sample.eventLoopP99ms > 150 || sample.limitedLastMinute >= 30 ||
-        stats.errors > previous.errors || sample.memoryMiB > 400 || sample.cpuPercent >= 90)
-      console.warn(JSON.stringify({ event:'trio.security', ...sample, rooms:rooms.size, sockets:io.engine.clientsCount }));
+        stats.alerts > previous.alerts || stats.errors > previous.errors || sample.memoryMiB > 400 || sample.cpuPercent >= 90)
+      console.warn(JSON.stringify({ event:'trio.security', alerts:stats.alerts-previous.alerts, ...sample, rooms:rooms.size, sockets:io.engine.clientsCount }));
     previous = {...stats};
     completed = duration = 0;
     time = now;
@@ -36,12 +38,27 @@ function observe(app, io, rooms) {
 
   const token = process.env.METRICS_TOKEN;
   if (token && token.length >= 32) {
+    const access = new Quota(500);
+    setInterval(() => access.prune(),60000).unref();
+    for (const name of ['monitor.html','monitor.js']) {
+      app.get('/internal/' + name, (_req,res) => {
+        res.set('Cache-Control','no-store');
+        res.sendFile(path.join(__dirname,name));
+      });
+    }
     const expected = Buffer.from('Bearer ' + token);
     app.get('/internal/metrics', (req,res) => {
       res.set('Cache-Control','no-store');
+      if (!access.take(source(req),30,60000)) return res.sendStatus(429);
       const value = Buffer.from(req.get('authorization') || '');
       if (value.length !== expected.length || !timingSafeEqual(value,expected)) return res.sendStatus(404);
-      res.json({ uptimeSeconds:Math.floor(process.uptime()), rooms:rooms.size,
+      let onlinePlayers = 0, onlineSpectators = 0;
+      for (const room of rooms.values()) for (const m of room.members) {
+        if (!m.online) continue;
+        if (m.spectator) onlineSpectators++;
+        else onlinePlayers++;
+      }
+      res.json({ onlinePlayers, onlineSpectators, uptimeSeconds:Math.floor(process.uptime()), rooms:rooms.size,
         sockets:io.engine.clientsCount, ...stats, ...sample });
     });
   }

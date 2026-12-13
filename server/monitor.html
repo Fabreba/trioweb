@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TrioWeb · Monitoramento</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    main{max-width:950px;margin:auto;padding:clamp(20px,6vw,65px) 20px}
+    h1{font-family:Georgia,serif;font-size:2.2rem}
+    h1 span{color:var(--accent)}
+    form{max-width:460px}
+    dl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+    dl div{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:12px}
+    dt{font-size:.86rem;color:var(--muted)}
+    dd{margin:6px 0 0;font-size:1.6rem;font-weight:700}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Trio<span>Web</span></h1>
+  <h2>Monitoramento do servidor</h2>
+  <form class="panel" autocomplete="off">
+    <label>Chave de monitoramento<input id="secret" type="password" required minlength="32" autocomplete="off"></label>
+    <button class="btn accent">Consultar</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section hidden>
+    <button class="btn ghost" id="logout">Encerrar consulta</button>
+    <h3>Agora</h3><dl id="current"></dl>
+    <h3>Última amostra de um minuto</h3><dl id="sample"></dl>
+    <h3>Desde a inicialização do servidor</h3><dl id="total"></dl>
+  </section>
+</main>
+<script src="/internal/monitor.js"></script>
+</body></html>

@@ -21,6 +21,8 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   assert.equal((await fetch(url()+'/internal/metrics')).status,404);
   const metrics = await fetch(url()+'/internal/metrics',{headers:{authorization:'Bearer '+process.env.METRICS_TOKEN}});
   assert.equal(metrics.status,200);
+  assert.equal((await fetch(url()+'/internal/monitor.html')).status,200);
+  assert.equal((await fetch(url()+'/internal/monitor.js')).status,200);
   assert.equal((await metrics.json()).rooms,0);
   const a = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} }); const b = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} }); const c = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} });
     const created = await call(a, 'create', { name: 'Ana', password: 'segredo' });
@@ -28,7 +30,8 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   const bad = await call(b, 'join', { name: 'Beto', code: created.code, password: 'errada' });
   assert.strictEqual(bad.ok, false);
   assert.match(bad.error, /Senha/);
-  assert.ok((await call(b, 'join', { name: 'Beto', code: created.code, password: 'segredo' })).ok);
+  const joinedB = await call(b,'join',{name:'Beto',code:created.code,password:'segredo'});
+  assert.ok(joinedB.ok);
   assert.ok((await call(c, 'join', { name: 'Caio', code: created.code.toLowerCase(), password: 'segredo' })).ok);
   // só anfitrião muda regra
   assert.strictEqual((await call(b, 'rules', { mode: 'spicy' })).ok, false);
@@ -38,6 +41,9 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   const view = await new Promise((r) => { b.once('room', r); call(a, 'chat', 'segunda'); });
   assert.strictEqual(view.chat.at(-2).text, 'oi gente');
   assert.strictEqual(view.rules.mode, 'spicy');
+  assert.equal((await call(b,'seat',{action:'up',playerId:joinedB.playerId})).ok,false);
+  assert.equal((await call(b,'start')).ok,false);
+  assert.equal((await call(b,'setPassword','alterada')).ok,false);
   // começa
   const started = nextRoom(a);
   assert.ok((await call(a, 'start')).ok);
@@ -62,7 +68,8 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   assert.equal(room.turnDeadline,deadline);
   assert.equal((await call(other,'cartada',bid)).ok,false);
   // reconexão com token
-  const tokenB = room.members[1].token;
+  const tokenB = joinedB.token;
+  assert.equal(room.members[1].token,undefined);
   b.disconnect();
   await wait(50);
   const b2 = ioc(url(), { transports: ['websocket'], extraHeaders:{Origin:url()} });

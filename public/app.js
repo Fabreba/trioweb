@@ -723,14 +723,16 @@
     const params = new URLSearchParams(location.search);
     const code = (params.get('sala') || '').toUpperCase();
     if (S.session && (!code || code === S.session.code)) {
-      const res = await new Promise((resolve) => socket.emit('join', { code: S.session.code, token: S.session.token }, resolve));
+      const previous = S.session;
+      const res = await emit('join', { code: previous.code, token: previous.token });
+      if (S.session !== previous || !socket.connected) return;
       if (res && res.ok && res.playerId === S.session.playerId) {
         saveSession({code: res.code, token:res.token, playerId:res.playerId});
         if (S.view !== 'room') enterRoom(res);
         return;
       }
       saveSession(null);
-      if (S.view === 'room') { S.view = 'home'; renderHome(); toast('A sala não existe mais.'); }
+      if (S.view === 'room') { S.view = 'home'; renderHome(); toast('Sessão encerrada. Entre novamente.'); }
     }
   });
   socket.on('disconnect', () => { if (S.view === 'room') toast('Conexão perdida, tentando reconectar…'); });

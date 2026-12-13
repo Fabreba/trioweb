@@ -168,6 +168,7 @@ function handler(socket, fn) {
       cb({ok:true, ...(res || {})});
     } catch (e) {
       stats.rejected++;
+      socket.data.flag();
       const expected = e.constructor === Error && !e.code;
       if (!expected) stats.errors++;
       cb({ok:false, error: expected ? e.message : 'Ação indisponível.'});
@@ -186,16 +187,22 @@ function detach(socket) {
   socket.emit('kicked');
 }
 
+function tokenDigest(token) {
+  return crypto.createHash('sha256').update(token).digest();
+}
+
 function attach(socket, room, member) {
   if (member.socketId && member.socketId !== socket.id) detach(io.sockets.sockets.get(member.socketId));
-  member.token = crypto.randomBytes(32).toString('hex');
+  const token = crypto.randomBytes(32).toString('hex');
+  member.tokenDigest = tokenDigest(token);
   member.expires = null;
   socket.data.code = room.code;
   socket.data.playerId = member.id;
   member.socketId = socket.id;
   member.online = true;
-  if (!member.spectator && !room.members.some(m => m.id === room.hostId && m.online)) room.hostId = member.id;
+  if (!member.spectator && !room.members.some(m => m.id === room.hostId)) room.hostId = member.id;
   socket.join(room.code);
+  return token;
 }
 
 io.use((socket,next) => {
@@ -217,6 +224,11 @@ io.use((socket,next) => {
 io.on('connection', (socket) => {
   const ip = source(socket.request);
   const local = new Quota(24);
+  // Alertas agregados, sem bloquear por velocidade de reação isolada.
+  function flag() {
+    if (!local.take('irregular',12,30000) && local.take('flag',1,60000)) stats.alerts++;
+  }
+  socket.data.flag = flag;
   socket.use((packet, next) => {
     const [event, ...args] = packet;
     stats.messages++;
@@ -224,6 +236,7 @@ io.on('connection', (socket) => {
     function reject(message, kind) {
       stats.rejected++;
       stats[kind]++;
+      flag();
       cb({ ok:false, error:message });
     }
     const auth = event === 'join' || event === 'create';
@@ -262,9 +275,9 @@ io.on('connection', (socket) => {
     };
     rooms.set(code, room);
     sysMsg(room, `${name} criou a sala.`);
-    attach(socket, room, member);
+    const token = attach(socket, room, member);
     broadcast(room);
-    return { code, playerId: member.id, token: member.token };
+    return { code, playerId: member.id, token };
   }));
 
   socket.on('join', handler(socket, async (data = {}) => {
@@ -273,14 +286,15 @@ io.on('connection', (socket) => {
     if (!room) throw new Error('Sala não encontrada. Confira o código.');
     // reconexão
     if (data.token) {
-      const back = room.members.find((m) => m.token === data.token);
+      const digest = tokenDigest(data.token);
+      const back = room.members.find(m => m.tokenDigest && crypto.timingSafeEqual(m.tokenDigest,digest));
       if (back && (!back.expires || back.expires > Date.now())) {
         stats.reconnects++;
-        attach(socket, room, back);
+        const token = attach(socket, room, back);
         sysMsg(room, `${back.name} voltou.`);
         schedule(room,true);
         broadcast(room);
-        return { code, playerId: back.id, token: back.token };
+        return { code, playerId: back.id, token };
       }
       throw new Error('Sessão expirada.');
     }
@@ -300,9 +314,9 @@ io.on('connection', (socket) => {
     const member = { id: crypto.randomUUID(), name, online: true, spectator };
     room.members.push(member);
     sysMsg(room, spectator ? `${name} entrou para assistir.` : `${name} entrou na sala.`);
-    attach(socket, room, member);
+    const token = attach(socket, room, member);
     broadcast(room);
-    return { code, playerId: member.id, token: member.token };
+    return { code, playerId: member.id, token };
   }));
 
   socket.on('chat', handler(socket, (text) => {
@@ -421,7 +435,7 @@ io.on('connection', (socket) => {
 
   socket.on('leave', handler(socket, () => {
     const { room, me } = getRoom(socket);
-    me.token = null;
+    me.tokenDigest = null;
     leave(room, me, true);
     socket.leave(room.code);
     socket.data.code = null;
