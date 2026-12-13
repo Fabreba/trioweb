@@ -125,8 +125,8 @@ test('times: troca secreta inicial', () => {
   assert.strictEqual(g.players[0].hand.length, 9);
 });
 
-test('nunca pode revelar a própria mão', () => {
-  const g = new Game(P(3), { allowOwnHand: true });
+test('não pode revelar a própria mão quando desativado', () => {
+  const g = new Game(P(3), { allowOwnHand: false });
   const me = g.current();
   assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: me.id, end: 'low' }));
 });
@@ -177,4 +177,38 @@ test('revelar a maior/menor da mesma mão várias vezes pega cartas diferentes e
     assert.ok(ids.length <= 3);
     assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: tgt.id, end }));
   }
+});
+
+test('revelar a maior/menor da mesma mão várias vezes pega cartas diferentes e para no erro ou na trinca', () => {
+  for (let k = 0; k < 300; k++) {
+    const g = new Game(P(3), {});
+    const me = g.current();
+    const tgt = k % 3 === 0 ? me : g.players.find((p) => p !== me);
+    const end = k % 2 ? 'low' : 'high';
+    const ids = [];
+    let r;
+    do { r = g.reveal(me.id, { type: 'hand', playerId: tgt.id, end }); ids.push(g.revealed.at(-1).cardId); } while (r.result === 'continue');
+    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.ok(ids.length <= 3);
+    assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: tgt.id, end }));
+  }
+});
+
+test('trinca com duas cartas da própria mão e uma de outro jogador', () => {
+  const g = new Game(P(3), {});
+  const me = g.current();
+  const other = g.players.find((p) => p !== me);
+  // monta: eu tenho 1,1 nas pontas de baixo e o outro tem um 1 como menor
+  const all = [...g.players.flatMap((p) => p.hand), ...g.middle];
+  const ones = all.filter((c) => c.v === 1);
+  const pull = (arr, card) => { const i = arr.indexOf(card); if (i >= 0) arr.splice(i, 1); };
+  ones.forEach((c) => { pull(me.hand, c); pull(other.hand, c); const i = g.middle.indexOf(c); if (i >= 0) g.middle[i] = { id: 999 + i, v: 12, up: false }; });
+  for (const p of g.players) ones.forEach((c) => pull(p.hand, c));
+  me.hand.unshift(ones[0], ones[1]);
+  other.hand.unshift(ones[2]);
+  assert.strictEqual(g.reveal(me.id, { type: 'hand', playerId: me.id, end: 'low' }).result, 'continue');
+  assert.strictEqual(g.reveal(me.id, { type: 'hand', playerId: me.id, end: 'low' }).result, 'continue');
+  assert.strictEqual(g.reveal(me.id, { type: 'hand', playerId: other.id, end: 'low' }).result, 'trio');
+  g.resolve();
+  assert.deepStrictEqual(g.trios[me.team], [1]);
 });

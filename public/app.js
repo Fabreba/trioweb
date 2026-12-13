@@ -122,7 +122,7 @@
       <h2>Como jogar</h2>
       <p>O baralho tem cartas de 1 a 12, três de cada. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
       <p><b>Na sua vez</b>, revele cartas uma de cada vez. Cada revelação pode ser:</p>
-      <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de outro jogador (a sua não pode).</li></ul>
+      <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
       <p>Continue enquanto as cartas forem iguais. Se aparecerem três iguais, você ganha a <b>trinca</b>. Se aparecer um número diferente, a vez acaba e as cartas voltam para o lugar. Lembre-se do que foi revelado!</p>
       <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas (soma ou diferença 7, ex.: 2 e 5, 2 e 9). Em ambos, a <b>trinca de 7</b> vence na hora.</p>
       <p><b>Times</b> (4 ou 6): parceiros ficam frente a frente, dividem as trincas e trocam uma carta em segredo no início (e de novo quando o time adversário pontua).</p>
@@ -298,6 +298,7 @@
         ${R.mode === 'simple' ? num('triosToWin', 'Trincas para vencer', 1, 10) : num('linkedToWin', 'Trincas ligadas para vencer', 2, 4)}
         ${R.mode === 'spicy' ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
         ${chk('casual', 'Casual friendly', 'Cartas reveladas das mãos ficam viradas para cima (as do centro não)')}
+        ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
       </div>
       <details ${R.maxNumber !== 12 || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
@@ -380,7 +381,7 @@
         : `<div class="banner miss">❌ Números diferentes! As cartas voltam… memorize!</div>`;
     } else {
       banner = myTurn
-        ? `<div class="banner turn">👉 Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Revele uma carta do centro ou a menor/maior de outro jogador.'}</div>`
+        ? `<div class="banner turn">👉 Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Revele uma carta do centro ou a menor/maior de alguém.'}</div>`
         : `<div class="banner">Vez de <b>${esc(cur.name)}</b>${g.revealed.length ? ` (procurando ${g.revealed[0].v})` : ''}</div>`;
     }
     const timer = r.turnDeadline && g.phase === 'playing' ? `<span class="timer" data-deadline="${r.turnDeadline}"></span>` : '';
@@ -438,7 +439,7 @@
           <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, extra: ` data-rid="${x.cardId}"` })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
         </div>
         ${me ? `<div class="seat me ${me.id === g.turn ? 'active' : ''}">
-          <div class="seat-head"><b>Sua mão</b>${R.teams ? `<span class="team t${me.team}">Time ${me.team + 1}</span>` : ''}<span class="muted">só você vê suas cartas; ninguém pode revelar a própria mão</span></div>
+          <div class="seat-head"><b>Sua mão</b>${R.teams ? `<span class="team t${me.team}">Time ${me.team + 1}</span>` : ''}<span class="muted">${R.allowOwnHand ? 'você pode revelar só a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></div>
           ${handHTML(me, true)}
           ${!R.teams ? triosHTML(me.team) : ''}
         </div>` : '<div class="panel muted">Você está assistindo.</div>'}
