@@ -10,7 +10,6 @@
     room: null,
     session: JSON.parse(localStorage.getItem('trioweb.session') || 'null'),
     name: localStorage.getItem('trioweb.name') || '',
-    showRules: false,
     chatSeen: 0,
     tab: 'chat',
   };
@@ -52,7 +51,7 @@
     const attrs = (action ? ` data-act="${esc(action)}" role="button" tabindex="0"` : '') + (cid != null ? ` data-cid="${cid}"` : '') + extra;
     const t = title ? ` title="${esc(title)}"` : '';
     if (v == null) {
-      return `<div class="card back ${small ? 'sm' : ''} ${cls}"${attrs}${t}><span class="logo">T</span></div>`;
+      return `<div aria-label="${esc(title || 'Carta virada')}" class="card back ${small ? 'sm' : ''} ${cls}"${attrs}${t}></div>`;
     }
     const links = rules && rules.mode === 'spicy' ? linksOf(v, rules) : [];
     const special = rules && rules.instantWin && v === rules.instantNumber;
@@ -70,30 +69,44 @@
     $app.innerHTML = `
     <div class="home">
       <header class="brand">
-        <div class="brand-cards">${cardHTML(3, { small: true })}${cardHTML(7, { small: true })}${cardHTML(11, { small: true })}</div>
+        <div class="fan" aria-hidden="true"><i></i><i></i><i></i></div>
         <h1>Trio<span>Web</span></h1>
-        <p>Memória e dedução: descubra três cartas iguais revelando as cartas da mesa e das mãos dos amigos.</p>
+        <p>Vire as cartas. Lembre onde estão.<br>Encontre três iguais.</p>
       </header>
-      <div class="panel">
-        <label>Seu apelido<input id="name" maxlength="20" value="${esc(S.name)}" placeholder="Ex.: Ana" autocomplete="nickname"></label>
-      </div>
-      <div class="home-grid">
-        <form class="panel" id="joinForm">
-          <h2>Entrar numa sala</h2>
+      <section class="ticket" aria-label="Jogar online">
+        <nav aria-label="Sala">
+          <button id="newRoom" aria-controls="createForm">Criar sala</button>
+          <button id="existingRoom" aria-controls="joinForm">Entrar</button>
+        </nav>
+        <label>Seu apelido<input id="name" maxlength="20" value="${esc(S.name)}" placeholder="Como quer ser chamado?" autocomplete="nickname"></label>
+        <form id="joinForm">
           <label>Código da sala<input id="joinCode" maxlength="5" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" required></label>
-          <label>Senha<input id="joinPw" type="password" placeholder="(se tiver)"></label>
-          <button class="btn primary">Entrar</button>
+          <label>Senha da sala<input id="joinPw" type="password" placeholder="Se houver" autocomplete="current-password"></label>
+          <button class="btn accent">Entrar na sala <span>→</span></button>
         </form>
-        <form class="panel" id="createForm">
-          <h2>Criar sala</h2>
-          <label>Senha da sala<input id="createPw" type="password" placeholder="Opcional, recomendado"></label>
-          <p class="muted">Você será o anfitrião e poderá ajustar as regras.</p>
-          <button class="btn accent">Criar sala</button>
+        <form id="createForm">
+          <label>Senha da sala<input id="createPw" type="password" placeholder="Opcional" autocomplete="new-password"></label>
+          <button class="btn accent">Criar sala <span>→</span></button>
         </form>
-      </div>
-      <div class="home-links"><button class="link" id="howBtn">📖 Como jogar</button><button class="link" id="homeSound">${FX.muted ? '🔇 Sons desligados' : '🔊 Sons ligados'}</button></div>
-      ${S.showRules ? howToHTML() : ''}
+        <div class="home-links"><button class="link" id="howBtn">Como jogar</button><button class="link" id="homeSound"></button></div>
+      </section>
+      <dialog id="guide"><form method="dialog"><button class="btn sm">Fechar</button></form>${howToHTML()}</dialog>
     </div>`;
+    const byId = id => document.getElementById(id);
+    function selectRoom(join) {
+      byId('joinForm').hidden = !join;
+      byId('createForm').hidden = join;
+      byId('newRoom').setAttribute('aria-pressed', String(!join));
+      byId('existingRoom').setAttribute('aria-pressed', String(join));
+    }
+    selectRoom(Boolean(code));
+    byId('newRoom').onclick = () => selectRoom(false);
+    byId('existingRoom').onclick = () => selectRoom(true);
+    byId('name').onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        byId(byId('joinForm').hidden ? 'createForm' : 'joinForm').requestSubmit();
+      }
+    };
     const getName = () => {
       const n = document.getElementById('name').value.trim();
       if (!n) { toast('Digite seu apelido'); document.getElementById('name').focus(); return null; }
@@ -112,8 +125,18 @@
       const res = await emit('join', { name, code, password: document.getElementById('joinPw').value });
       if (res.ok) enterRoom(res);
     };
-    document.getElementById('homeSound').onclick = () => { FX.setMuted(!FX.muted); renderHome(); if (!FX.muted) FX.sfx.join(); };
-    document.getElementById('howBtn').onclick = () => { S.showRules = !S.showRules; renderHome(); };
+    const sound = byId('homeSound');
+    const paintSound = () => {
+      sound.textContent = FX.muted ? 'Som desligado' : 'Som ligado';
+      sound.setAttribute('aria-pressed', String(!FX.muted));
+    };
+    paintSound();
+    sound.onclick = () => {
+      FX.setMuted(!FX.muted);
+      paintSound();
+      if (!FX.muted) FX.sfx.join();
+    };
+    byId('howBtn').onclick = () => byId('guide').showModal();
     if (code) document.getElementById(S.name ? 'joinPw' : 'name').focus();
   }
 
@@ -403,7 +426,7 @@
     const middleHTML = g.middle.length
       ? `<div class="middle">${g.middle.map((c, i) => c === null
         ? '<div class="card empty"></div>'
-        : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
+        : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, title: `Carta do centro ${i + 1}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
       : '';
 
     const teamsBoard = R.teams
@@ -450,10 +473,17 @@
   // ---------- animações e sons a partir das mudanças de estado ----------
   function addAnim(el, cls, delayMs = 0) {
     if (!el) return;
-    if (delayMs) el.style.animationDelay = `${delayMs}ms`;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.style.animationDelay = delayMs ? `${delayMs}ms` : '';
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
+    el.addEventListener('animationend', function finish(event) {
+      if (event.target !== el || event.pseudoElement) return;
+      el.classList.remove(cls);
+      el.style.animationDelay = '';
+      el.removeEventListener('animationend', finish);
+    });
   }
   function juice(prevRoom, room) {
     const sfx = FX.sfx;
@@ -477,8 +507,10 @@
     const $$ = (sel) => document.querySelectorAll(sel);
     if (!pg) {
       // partida nova: distribuir cartas
-      sfx.shuffle();
-      $$('#game .card').forEach((el, i) => addAnim(el, 'deal', Math.min(i * 22, 900)));
+      const cards = $('#game .card');
+      const step = Math.min(24, 640 / Math.max(1, cards.length - 1));
+      sfx.shuffle((cards.length - 1) * step / 1000);
+      cards.forEach((el, i) => addAnim(el, 'deal', i * step));
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
       return;
     }
@@ -495,7 +527,7 @@
       const last = fresh[fresh.length - 1].v;
       if (g.phase === 'resolving' && g.lastOutcome.type === 'trio') {
         sfx.flip(last, vals.length);
-        setTimeout(() => sfx.trio(last), 120);
+        setTimeout(() => sfx.trio(last), 230);
         const zone = $('.revealed-zone');
         zone && zone.querySelectorAll('.card').forEach((el, i) => addAnim(el, 'trio-glow', i * 60));
         const c = FX.centerOf(zone);
@@ -503,11 +535,11 @@
         FX.bigText(`TRINCA DE ${last}!`, 'trio');
       } else if (g.phase === 'resolving' && g.lastOutcome.type === 'miss') {
         sfx.flip(last, 1);
-        setTimeout(() => sfx.miss(), 140);
+        setTimeout(() => sfx.miss(), 220);
         setTimeout(() => addAnim($('.revealed-zone'), 'shake'), 150);
       } else if (same && vals.length >= 2) {
         sfx.flip(last, vals.length);
-        setTimeout(() => sfx.match(last), 90);
+        setTimeout(() => sfx.match(last), 190);
         $$('.revealed-zone .card').forEach((el) => addAnim(el, 'pulse-match'));
       } else {
         sfx.flip(last, 1);
@@ -550,6 +582,13 @@
       addAnim($('.game-top .banner'), 'slide-down');
     }
   }
+
+  // Cartas interativas também respondem ao teclado.
+  $app.addEventListener('keydown', e => {
+    if (!e.target.matches('.card[data-act]') || !['Enter', ' '].includes(e.key)) return;
+    e.preventDefault();
+    if (!e.repeat) e.target.click();
+  });
 
   // som suave nos botões
   document.addEventListener('click', (e) => { if (e.target.closest('.btn, .mode, .icon, .tab')) FX.sfx.click(); }, true);

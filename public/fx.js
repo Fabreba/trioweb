@@ -96,7 +96,9 @@
   const sfx = {
     flip(v = 6, n = 1) {
       noise(0, 0.09, { gain: 0.12, from: 3200, to: 1200 });
-      pluck(noteFreq(v + 2), 0.02, { dur: 0.45, gain: 0.32 + 0.06 * n });
+      // A face aparece aos 150 ms. O toque grave marca a queda no feltro.
+      pluck(noteFreq((v - 1) % 10, 330), 0.15, { dur: 0.36, gain: 0.23 + 0.035 * n });
+      pluck(116, 0.31, { dur: 0.11, gain: 0.18, bright: 0.03 });
     },
     match(v = 6) { // segunda carta igual: dois toques subindo
       pluck(noteFreq(v + 2), 0.05, { dur: 0.5, gain: 0.3 });
@@ -127,10 +129,12 @@
     chat() { pluck(noteFreq(8, 523), 0, { dur: 0.18, gain: 0.16, bright: 0.1 }); },
     tick() { pluck(1400, 0, { dur: 0.05, gain: 0.06, bright: 0 }); },
     click() { noise(0, 0.04, { gain: 0.06, from: 2500, to: 1800, q: 2 }); },
-    shuffle() {
-      for (let i = 0; i < 7; i++) noise(i * 0.07, 0.08, { gain: 0.1, from: 2600, to: 900 });
-      pluck(noteFreq(0), 0.55, { dur: 0.6, gain: 0.2 });
-      pluck(noteFreq(4), 0.62, { dur: 0.8, gain: 0.2 });
+    shuffle(spread = 0.6) {
+      for (let i = 0; i < 7; i++) {
+        const t = i * spread / 6;
+        noise(t, 0.095, { gain: 0.09, from: 2800, to: 850 });
+        pluck(126 + 7 * i, t + 0.28, { gain: 0.13, dur: 0.09, bright: 0 });
+      }
     },
     swap() { noise(0, 0.25, { gain: 0.1, from: 900, to: 2800 }); pluck(noteFreq(6), 0.15, { dur: 0.5, gain: 0.2 }); },
     join() { pluck(noteFreq(2, 523), 0, { dur: 0.3, gain: 0.16 }); pluck(noteFreq(4, 523), 0.08, { dur: 0.4, gain: 0.16 }); },
