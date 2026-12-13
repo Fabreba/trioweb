@@ -144,6 +144,8 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
 .card.pick:hover { transform: translateY(-6px); }
 .card.up { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px #0008; transform: translateY(-4px); }
 .card.shown { opacity: 1; }
+.card.open { box-shadow: 0 0 0 2px #ffffff55, 0 3px 10px #0007; }
+.hand.mine .card.open::after { content: '👁'; position: absolute; top: -8px; right: -6px; font-size: .75rem; }
 .card.pop { animation: pop .35s ease-out; }
 @keyframes pop { from { transform: rotateY(90deg) scale(.8); } to { transform: none; } }
 

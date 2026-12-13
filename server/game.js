@@ -17,6 +17,7 @@ const DEFAULT_RULES = {
   allowOwnHand: true,      // pode revelar a menor/maior da própria mão
   turnSeconds: 0,          // 0 = sem limite de tempo
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
+  casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
 
 const OFFICIAL = { 2: [10, 16], 3: [9, 9], 4: [7, 8], 5: [6, 6], 6: [5, 6] };
@@ -44,6 +45,7 @@ function sanitizeRules(input = {}) {
   r.allowOwnHand = input.allowOwnHand === undefined ? r.allowOwnHand : !!input.allowOwnHand;
   r.turnSeconds = clampInt(input.turnSeconds, 0, 300, 0);
   if (r.turnSeconds > 0 && r.turnSeconds < 10) r.turnSeconds = 10;
+  r.casual = !!input.casual;
   r.swapOnScore = input.swapOnScore === undefined ? r.swapOnScore : !!input.swapOnScore;
   return r;
 }
@@ -173,7 +175,7 @@ class Game {
       const i = m.from.hand.findIndex((c) => c.id === m.cid);
       return { card: m.from.hand.splice(i, 1)[0], to: m.to };
     });
-    taken.forEach((t) => t.to.hand.push(t.card));
+    taken.forEach((t) => { t.card.known = false; t.to.hand.push(t.card); });
     this.players.forEach((p) => sortHand(p.hand));
     this.pendingSwaps = {};
     this.phase = 'playing';
@@ -217,6 +219,7 @@ class Game {
       throw new Error('Ação inválida.');
     }
     card.up = true;
+    if (entry.from === 'hand') card.known = true;
     this.revealed.push({ ...entry, cardId: card.id, v: card.v });
     const where = entry.from === 'middle' ? 'do centro' : `${entry.end === 'low' ? 'menor' : 'maior'} de ${this.player(entry.playerId).name}`;
     this.addLog(`${me.name} revelou ${card.v} (${where}).`);
@@ -348,8 +351,9 @@ class Game {
         team: p.team,
         count: p.hand.length,
         hand: p.hand.map((c) => {
-          const visible = c.up || showAll || (viewer && viewer.id === p.id);
-          return { id: c.id, v: visible ? c.v : null, up: c.up };
+          const open = this.rules.casual && c.known;
+          const visible = c.up || open || showAll || (viewer && viewer.id === p.id);
+          return { id: c.id, v: visible ? c.v : null, up: c.up, open: !!open };
         }),
         lowIdx: this.edgeIndex(p, 'low'),
         highIdx: this.edgeIndex(p, 'high'),

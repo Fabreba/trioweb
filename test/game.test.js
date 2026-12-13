@@ -138,3 +138,28 @@ test('visão esconde cartas alheias', () => {
   assert.ok(v.players[1].hand.every((c) => c.v === null));
   assert.ok(v.middle.every((c) => c.v === null));
 });
+
+test('casual friendly: carta revelada da mão continua visível, centro não', () => {
+  const g = new Game(P(3), { casual: true });
+  const me = g.current();
+  const other = g.players.find((p) => p !== me);
+  const low = other.hand[0];
+  g.reveal(me.id, { type: 'hand', playerId: other.id, end: 'low' });
+  const mi = g.middle.findIndex((c) => c.v !== low.v);
+  g.reveal(me.id, { type: 'middle', idx: mi });
+  g.resolve();
+  const third = g.players.find((p) => p !== me && p !== other);
+  const v = g.viewFor(third.id);
+  const seen = v.players.find((p) => p.id === other.id).hand[0];
+  assert.strictEqual(seen.v, low.v);
+  assert.strictEqual(v.middle[mi].v, null);
+  // a carta continua revelável (é a menor)
+  assert.strictEqual(g.edgeIndex(other, 'low'), 0);
+  const off = new Game(P(3), {});
+  const m2 = off.current(); const o2 = off.players.find((p) => p !== m2);
+  off.reveal(m2.id, { type: 'hand', playerId: o2.id, end: 'low' });
+  off.reveal(m2.id, { type: 'middle', idx: off.middle.findIndex((c) => c.v !== o2.hand[0].v) });
+  off.resolve();
+  const t2 = off.players.find((p) => p !== m2 && p !== o2);
+  assert.strictEqual(off.viewFor(t2.id).players.find((p) => p.id === o2.id).hand[0].v, null);
+});

@@ -125,6 +125,7 @@
       <p>Continue enquanto as cartas forem iguais. Se aparecerem três iguais, você ganha a <b>trinca</b>. Se aparecer um número diferente, a vez acaba e as cartas voltam para o lugar. Lembre-se do que foi revelado!</p>
       <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas (soma ou diferença 7, ex.: 2 e 5, 2 e 9). Em ambos, a <b>trinca de 7</b> vence na hora.</p>
       <p><b>Times</b> (4 ou 6): parceiros ficam frente a frente, dividem as trincas e trocam uma carta em segredo no início (e de novo quando o time adversário pontua).</p>
+      <p><b>Casual friendly</b> (opcional): as cartas reveladas da mão de alguém continuam viradas para cima depois da vez; as do centro voltam a ficar escondidas.</p>
       <p class="muted">O anfitrião pode mudar todas essas regras na sala.</p>
     </div>`;
   }
@@ -291,6 +292,7 @@
         ${R.instantWin ? num('instantNumber', 'Número da vitória instantânea', 1, R.maxNumber) : ''}
         ${R.mode === 'simple' ? num('triosToWin', 'Trincas para vencer', 1, 10) : num('linkedToWin', 'Trincas ligadas para vencer', 2, 4)}
         ${R.mode === 'spicy' ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
+        ${chk('casual', 'Casual friendly', 'Cartas reveladas das mãos ficam viradas para cima (as do centro não)')}
         ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
       </div>
@@ -389,7 +391,7 @@
       const swapMode = mine && g.phase === 'swap' && g.swap.mustChoose;
       const cards = p.hand.map((c, i) => {
         let action = '';
-        let cls = c.up ? 'up' : '';
+        let cls = c.up ? 'up' : c.open ? 'open' : '';
         if (swapMode) { action = `swap:${c.id}`; cls += ' pick'; }
         else if (canAct && !c.up && i === p.lowIdx) { action = `low:${p.id}`; cls += ' pick'; }
         else if (canAct && !c.up && i === p.highIdx) { action = `high:${p.id}`; cls += ' pick'; }
@@ -423,7 +425,7 @@
     setHTML(document.getElementById('game'), `
       <div class="game">
         <div class="game-top">${banner}${timer}</div>
-        <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}
+        <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
         <div class="seats">${others.map(seatHTML).join('')}</div>
         ${teamsBoard}
