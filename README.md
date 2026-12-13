@@ -27,3 +27,9 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 - Três iguais: você ganha a trinca. Número diferente: a vez acaba e tudo volta ao lugar.
 - Simples: 3 trincas vencem. Picante: 2 trincas ligadas (soma ou diferença 7). A trinca de 7 vence na hora.
 - Times (4 ou 6): parceiros frente a frente, trincas compartilhadas, troca secreta de 1 carta no início e quando o adversário pontua.
+
+## CI/CD
+
+- **CI:** o GitHub Actions (`.github/workflows/ci.yml`) roda os testes e um teste de fumaça do servidor a cada push na `main` e em todo pull request.
+- **CD:** o Render publica sozinho (`autoDeployTrigger: checksPass` no `render.yaml`) somente quando os checks do commit passam. Se os testes falharem, nada vai ao ar.
+- Fluxo do dia a dia: edite, faça commit e push. Não precisa abrir o Render.

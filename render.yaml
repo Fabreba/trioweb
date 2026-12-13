@@ -6,4 +6,5 @@ services:
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /health
-    autoDeploy: true
+    # só publica depois que os checks do GitHub (CI) passam
+    autoDeployTrigger: checksPass
