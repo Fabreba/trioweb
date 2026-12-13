@@ -1,0 +1,140 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { Game, computeDeal, sanitizeRules, isLinked } = require('../server/game');
+
+const P = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `J${i}` }));
+
+test('distribuição oficial', () => {
+  const r = sanitizeRules({});
+  assert.deepStrictEqual(computeDeal(r, 3), { hand: 9, middle: 9 });
+  assert.deepStrictEqual(computeDeal(r, 4), { hand: 7, middle: 8 });
+  assert.deepStrictEqual(computeDeal(r, 5), { hand: 6, middle: 6 });
+  assert.deepStrictEqual(computeDeal(r, 6), { hand: 5, middle: 6 });
+  assert.deepStrictEqual(computeDeal(sanitizeRules({ teams: true }), 4), { hand: 9, middle: 0 });
+  assert.deepStrictEqual(computeDeal(sanitizeRules({ teams: true }), 6), { hand: 6, middle: 0 });
+  assert.throws(() => computeDeal(sanitizeRules({ handSize: 20 }), 3));
+});
+
+test('ligações do picante', () => {
+  assert.ok(isLinked(2, 5, 7));
+  assert.ok(isLinked(2, 9, 7));
+  assert.ok(!isLinked(2, 3, 7));
+});
+
+test('mãos ordenadas e erro devolve cartas', () => {
+  const g = new Game(P(3), {});
+  g.players.forEach((p) => {
+    const vs = p.hand.map((c) => c.v);
+    assert.deepStrictEqual(vs, [...vs].sort((a, b) => a - b));
+  });
+  const cur = g.current();
+  const other = g.players.find((p) => p !== cur);
+  // força erro: menor e maior do outro (se forem iguais, usa centro)
+  const r1 = g.reveal(cur.id, { type: 'hand', playerId: other.id, end: 'low' });
+  assert.strictEqual(r1.result, 'continue');
+  let r2;
+  const lowV = other.hand[0].v;
+  const midIdx = g.middle.findIndex((c) => c.v !== lowV);
+  r2 = g.reveal(cur.id, { type: 'middle', idx: midIdx });
+  assert.strictEqual(r2.result, 'miss');
+  assert.throws(() => g.reveal(cur.id, { type: 'middle', idx: 0 }));
+  g.resolve();
+  assert.ok(g.players.every((p) => p.hand.every((c) => !c.up)));
+  assert.ok(g.middle.every((c) => !c.up));
+  assert.notStrictEqual(g.current().id, cur.id);
+});
+
+function findTrio(g, v) {
+  // revela as 3 cartas de valor v em ordem possível (centro, ou pontas)
+  const me = g.current();
+  for (let k = 0; k < 3; k++) {
+    let acted = false;
+    const mi = g.middle.findIndex((c) => c && !c.up && c.v === v);
+    if (mi >= 0) { g.reveal(me.id, { type: 'middle', idx: mi }); acted = true; continue; }
+    for (const p of g.players) {
+      for (const end of ['low', 'high']) {
+        const i = g.edgeIndex(p, end);
+        if (!acted && i >= 0 && p.hand[i].v === v) { g.reveal(me.id, { type: 'hand', playerId: p.id, end }); acted = true; }
+      }
+    }
+    if (!acted) return false;
+  }
+  return true;
+}
+
+test('trinca de 7 vence na hora (cartas todas no centro)', () => {
+  const g = new Game(P(3), { handSize: 1, middleSize: 33 });
+  // garante que os 7 estejam no centro trocando com o necessário
+  for (const p of g.players) {
+    if (p.hand[0].v === 7) {
+      const j = g.middle.findIndex((c) => c.v !== 7);
+      [p.hand[0], g.middle[j]] = [g.middle[j], p.hand[0]];
+    }
+  }
+  assert.ok(findTrio(g, 7));
+  assert.strictEqual(g.phase, 'resolving');
+  g.resolve();
+  assert.strictEqual(g.phase, 'over');
+  assert.match(g.winner.reason, /7/);
+});
+
+test('modo simples: 3 trincas vencem', () => {
+  const g = new Game(P(2), { handSize: 1, middleSize: 34, instantWin: false });
+  const first = g.current();
+  for (const v of [1, 2, 3]) {
+    // faz o mesmo jogador jogar sempre
+    g.turn = g.players.indexOf(first);
+    const inHands = g.players.some((p) => p.hand.some((c) => c.v === v));
+    if (inHands) continue;
+    assert.ok(findTrio(g, v));
+    g.resolve();
+  }
+  // completa até 3 se algum pulou
+  for (const v of [4, 5, 6, 8, 9]) {
+    if (g.phase === 'over') break;
+    g.turn = g.players.indexOf(first);
+    if (g.players.some((p) => p.hand.some((c) => c.v === v))) continue;
+    assert.ok(findTrio(g, v));
+    g.resolve();
+  }
+  assert.strictEqual(g.phase, 'over');
+  assert.strictEqual(g.trios[first.team].length, 3);
+});
+
+test('modo picante: duas trincas ligadas', () => {
+  const g = new Game(P(2), { mode: 'spicy', handSize: 1, middleSize: 34, instantWin: false });
+  const me = g.current();
+  const ok = (v) => !g.players.some((p) => p.hand.some((c) => c.v === v));
+  const pairs = [[1, 6], [2, 5], [3, 4], [1, 8], [2, 9], [3, 10], [4, 11], [5, 12]].filter(([a, b]) => ok(a) && ok(b));
+  const [a, b] = pairs[0];
+  g.turn = g.players.indexOf(me); findTrio(g, a); g.resolve();
+  assert.strictEqual(g.phase, 'playing');
+  g.turn = g.players.indexOf(me); findTrio(g, b); g.resolve();
+  assert.strictEqual(g.phase, 'over');
+});
+
+test('times: troca secreta inicial', () => {
+  const g = new Game(P(4), { teams: true });
+  assert.strictEqual(g.phase, 'swap');
+  assert.strictEqual(g.players[0].team, g.players[2].team);
+  const given = g.players[0].hand[0];
+  for (const p of g.players) g.chooseSwap(p.id, p.hand[0].id);
+  assert.strictEqual(g.phase, 'playing');
+  assert.ok(g.players[2].hand.some((c) => c.id === given.id));
+  assert.strictEqual(g.players[0].hand.length, 9);
+});
+
+test('não pode revelar a própria mão quando desativado', () => {
+  const g = new Game(P(3), { allowOwnHand: false });
+  const me = g.current();
+  assert.throws(() => g.reveal(me.id, { type: 'hand', playerId: me.id, end: 'low' }));
+});
+
+test('visão esconde cartas alheias', () => {
+  const g = new Game(P(3), {});
+  const v = g.viewFor('p0');
+  assert.ok(v.players[0].hand.every((c) => c.v !== null));
+  assert.ok(v.players[1].hand.every((c) => c.v === null));
+  assert.ok(v.middle.every((c) => c.v === null));
+});

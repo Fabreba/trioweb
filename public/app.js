@@ -1,0 +1,489 @@
+/* TrioWeb - cliente */
+(() => {
+  'use strict';
+  const socket = io({ transports: ['websocket', 'polling'] });
+  const $app = document.getElementById('app');
+  const $toast = document.getElementById('toast');
+
+  const S = {
+    view: 'home',
+    room: null,
+    session: JSON.parse(localStorage.getItem('trioweb.session') || 'null'),
+    name: localStorage.getItem('trioweb.name') || '',
+    showRules: false,
+    chatSeen: 0,
+    tab: 'chat',
+  };
+
+  // ---------- util ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hue = (v) => [0, 28, 45, 95, 145, 170, 195, 215, 245, 275, 300, 330][(v - 1) % 12];
+  function toast(msg, kind = 'err') {
+    $toast.textContent = msg;
+    $toast.className = `toast ${kind}`;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => { $toast.className = 'toast hidden'; }, 2600);
+  }
+  function emit(ev, data) {
+    return new Promise((resolve) => {
+      socket.emit(ev, data, (res) => {
+        if (!res || !res.ok) toast((res && res.error) || 'Erro de conexão');
+        resolve(res || { ok: false });
+      });
+    });
+  }
+  function setHTML(el, html) {
+    if (!el) return;
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  }
+  function saveSession(s) {
+    S.session = s;
+    if (s) localStorage.setItem('trioweb.session', JSON.stringify(s));
+    else localStorage.removeItem('trioweb.session');
+  }
+  function linksOf(n, rules) {
+    const out = [];
+    for (let m = 1; m <= rules.maxNumber; m++) if (m !== n && (m + n === rules.linkTarget || Math.abs(m - n) === rules.linkTarget)) out.push(m);
+    return out;
+  }
+
+  function cardHTML(v, opts = {}) {
+    const { cls = '', action = '', rules, title = '', small = false } = opts;
+    const attrs = action ? ` data-act="${esc(action)}" role="button" tabindex="0"` : '';
+    const t = title ? ` title="${esc(title)}"` : '';
+    if (v == null) {
+      return `<div class="card back ${small ? 'sm' : ''} ${cls}"${attrs}${t}><span class="logo">T</span></div>`;
+    }
+    const links = rules && rules.mode === 'spicy' ? linksOf(v, rules) : [];
+    const special = rules && rules.instantWin && v === rules.instantNumber;
+    return `<div class="card face ${small ? 'sm' : ''} ${special ? 'special' : ''} ${cls}" style="--h:${hue(v)}"${attrs}${t}>
+      <span class="corner tl">${v}</span><span class="num">${v}</span>
+      ${links.length && !small ? `<span class="links" title="Ligada com ${links.join(', ')}">⟷ ${links.join('·')}</span>` : ''}
+      ${special && !small ? '<span class="star">★</span>' : ''}
+    </div>`;
+  }
+
+  // ---------- telas ----------
+  function renderHome() {
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('sala') || '').toUpperCase();
+    $app.innerHTML = `
+    <div class="home">
+      <header class="brand">
+        <div class="brand-cards">${cardHTML(3, { small: true })}${cardHTML(7, { small: true })}${cardHTML(11, { small: true })}</div>
+        <h1>Trio<span>Web</span></h1>
+        <p>Memória e dedução: descubra três cartas iguais revelando as cartas da mesa e das mãos dos amigos.</p>
+      </header>
+      <div class="panel">
+        <label>Seu apelido<input id="name" maxlength="20" value="${esc(S.name)}" placeholder="Ex.: Ana" autocomplete="nickname"></label>
+      </div>
+      <div class="home-grid">
+        <form class="panel" id="joinForm">
+          <h2>Entrar numa sala</h2>
+          <label>Código da sala<input id="joinCode" maxlength="5" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" required></label>
+          <label>Senha<input id="joinPw" type="password" placeholder="(se tiver)"></label>
+          <button class="btn primary">Entrar</button>
+        </form>
+        <form class="panel" id="createForm">
+          <h2>Criar sala</h2>
+          <label>Senha da sala<input id="createPw" type="password" placeholder="Opcional, recomendado"></label>
+          <p class="muted">Você será o anfitrião e poderá ajustar as regras.</p>
+          <button class="btn accent">Criar sala</button>
+        </form>
+      </div>
+      <button class="link" id="howBtn">📖 Como jogar</button>
+      ${S.showRules ? howToHTML() : ''}
+    </div>`;
+    const getName = () => {
+      const n = document.getElementById('name').value.trim();
+      if (!n) { toast('Digite seu apelido'); document.getElementById('name').focus(); return null; }
+      S.name = n; localStorage.setItem('trioweb.name', n); return n;
+    };
+    document.getElementById('createForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const name = getName(); if (!name) return;
+      const res = await emit('create', { name, password: document.getElementById('createPw').value });
+      if (res.ok) enterRoom(res);
+    };
+    document.getElementById('joinForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const name = getName(); if (!name) return;
+      const code = document.getElementById('joinCode').value.trim().toUpperCase();
+      const res = await emit('join', { name, code, password: document.getElementById('joinPw').value });
+      if (res.ok) enterRoom(res);
+    };
+    document.getElementById('howBtn').onclick = () => { S.showRules = !S.showRules; renderHome(); };
+    if (code) document.getElementById(S.name ? 'joinPw' : 'name').focus();
+  }
+
+  function howToHTML() {
+    return `<div class="panel how">
+      <h2>Como jogar</h2>
+      <p>O baralho tem cartas de 1 a 12, três de cada. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
+      <p><b>Na sua vez</b>, revele cartas uma de cada vez. Cada revelação pode ser:</p>
+      <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
+      <p>Continue enquanto as cartas forem iguais. Se aparecerem três iguais, você ganha a <b>trinca</b>. Se aparecer um número diferente, a vez acaba e as cartas voltam para o lugar. Lembre-se do que foi revelado!</p>
+      <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas (soma ou diferença 7, ex.: 2 e 5, 2 e 9). Em ambos, a <b>trinca de 7</b> vence na hora.</p>
+      <p><b>Times</b> (4 ou 6): parceiros ficam frente a frente, dividem as trincas e trocam uma carta em segredo no início (e de novo quando o time adversário pontua).</p>
+      <p class="muted">O anfitrião pode mudar todas essas regras na sala.</p>
+    </div>`;
+  }
+
+  function enterRoom(res) {
+    saveSession({ code: res.code, token: res.token, playerId: res.playerId });
+    history.replaceState(null, '', `?sala=${res.code}`);
+    S.view = 'room';
+    S.chatSeen = 0;
+    renderRoomShell();
+  }
+
+  function renderRoomShell() {
+    $app.innerHTML = `
+    <div class="room">
+      <header class="topbar">
+        <div class="logo-sm">Trio<span>Web</span></div>
+        <div class="roominfo"><span>Sala <b id="roomCode"></b></span>
+          <button class="btn sm ghost" id="copyLink" title="Copiar convite">🔗 Convidar</button></div>
+        <div class="top-actions"><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
+      </header>
+      <div class="room-body">
+        <main id="main"></main>
+        <aside class="side">
+          <div class="tabs"><button data-tab="chat" class="tab active">💬 Chat <span id="unread" class="badge hidden"></span></button><button data-tab="log" class="tab">📜 Jogadas</button></div>
+          <div id="chatList" class="chat-list"></div>
+          <div id="logList" class="chat-list hidden"></div>
+          <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="300" placeholder="Mensagem..." autocomplete="off"><button class="btn sm primary">Enviar</button></form>
+        </aside>
+      </div>
+      <div id="modal"></div>
+    </div>`;
+    document.getElementById('chatForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('chatInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      await emit('chat', text);
+    };
+    document.getElementById('copyLink').onclick = () => {
+      const url = `${location.origin}/?sala=${S.room ? S.room.code : ''}`;
+      navigator.clipboard?.writeText(url).then(() => toast('Link copiado! A senha você manda separado 😉', 'ok'), () => toast(url, 'ok'));
+    };
+    document.getElementById('leaveBtn').onclick = async () => {
+      if (!confirmLeave()) return;
+      await emit('leave');
+      saveSession(null);
+      S.room = null; S.view = 'home';
+      history.replaceState(null, '', '/');
+      renderHome();
+    };
+    document.getElementById('howTop').onclick = () => {
+      const m = document.getElementById('modal');
+      m.innerHTML = `<div class="modal-bg" data-close>${howToHTML().replace('<div class="panel how">', '<div class="panel how modal-card">')}</div>`;
+      m.querySelector('[data-close]').onclick = (e) => { if (e.target.hasAttribute('data-close')) m.innerHTML = ''; };
+    };
+    document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; updateTabs(); }; });
+    document.getElementById('main').addEventListener('click', onMainClick);
+    document.getElementById('main').addEventListener('change', onMainChange);
+    if (S.room) renderRoom();
+  }
+
+  function confirmLeave() {
+    const g = S.room && S.room.game;
+    if (g && g.phase !== 'over' && g.players.some((p) => p.id === S.room.you)) {
+      return window.confirm('Sair no meio da partida? Sua vez será pulada.');
+    }
+    return true;
+  }
+
+  function updateTabs() {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
+    document.getElementById('chatList').classList.toggle('hidden', S.tab !== 'chat');
+    document.getElementById('logList').classList.toggle('hidden', S.tab !== 'log');
+    if (S.tab === 'chat') { S.chatSeen = S.room ? S.room.chat.length : 0; renderUnread(); }
+  }
+
+  function renderUnread() {
+    const el = document.getElementById('unread');
+    if (!el || !S.room) return;
+    const n = S.tab === 'chat' ? 0 : S.room.chat.filter((m) => !m.sys).length - S.chatSeenUser;
+    el.textContent = n > 0 ? n : '';
+    el.classList.toggle('hidden', !(n > 0));
+  }
+
+  function renderRoom() {
+    const r = S.room;
+    document.getElementById('roomCode').textContent = r.code;
+    // chat
+    const chatEl = document.getElementById('chatList');
+    const atBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
+    setHTML(chatEl, r.chat.map((m) => m.sys
+      ? `<div class="msg sys">${esc(m.text)}</div>`
+      : `<div class="msg ${m.fromId === r.you ? 'me' : ''}"><b>${esc(m.from)}</b> ${esc(m.text)}</div>`).join(''));
+    if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
+    if (S.tab === 'chat') S.chatSeenUser = r.chat.filter((m) => !m.sys).length;
+    if (S.chatSeenUser === undefined) S.chatSeenUser = r.chat.filter((m) => !m.sys).length;
+    renderUnread();
+    const logEl = document.getElementById('logList');
+    setHTML(logEl, r.game ? r.game.log.map((l) => `<div class="msg sys">${esc(l.text)}</div>`).join('') : '<div class="msg sys">As jogadas aparecem aqui durante a partida.</div>');
+    logEl.scrollTop = logEl.scrollHeight;
+
+    const main = document.getElementById('main');
+    if (!r.game) {
+      if (main.dataset.mode !== 'lobby') { main.innerHTML = '<div id="lobbyPlayers"></div><div id="lobbyRules"></div>'; main.dataset.mode = 'lobby'; }
+      renderLobby();
+    } else {
+      if (main.dataset.mode !== 'game') { main.innerHTML = '<div id="game"></div>'; main.dataset.mode = 'game'; }
+      renderGame();
+    }
+  }
+
+  // ---------- lobby ----------
+  function renderLobby() {
+    const r = S.room;
+    const isHost = r.hostId === r.you;
+    const n = r.players.length;
+    const dp = r.dealPreview;
+    const teamsBad = r.rules.teams && n !== 4 && n !== 6;
+    const canStart = isHost && n >= 2 && n <= 6 && dp.ok && !teamsBad;
+    const startHint = n < 2 ? 'Precisa de pelo menos 2 jogadores.' : !dp.ok ? dp.error : teamsBad ? 'Modo times precisa de 4 ou 6 jogadores.' : '';
+    const teamOf = (i) => (r.rules.teams && (n === 4 || n === 6) ? i % (n / 2) : null);
+    setHTML(document.getElementById('lobbyPlayers'), `
+      <section class="panel">
+        <div class="row-between"><h2>Jogadores (${n}/6)</h2>${r.hasPassword ? '<span class="pill">🔒 com senha</span>' : '<span class="pill warn">🔓 sem senha</span>'}</div>
+        <ol class="plist">${r.players.map((p, i) => `
+          <li class="${p.online ? '' : 'off'}">
+            ${teamOf(i) !== null ? `<span class="team t${teamOf(i)}">Time ${teamOf(i) + 1}</span>` : ''}
+            <span class="pname">${esc(p.name)}${p.id === r.hostId ? ' 👑' : ''}${p.id === r.you ? ' <em>(você)</em>' : ''}${p.online ? '' : ' <em>offline</em>'}</span>
+            <span class="pctl">${isHost ? `
+              <button class="icon" data-seat="up" data-pid="${p.id}" title="Subir">▲</button>
+              <button class="icon" data-seat="down" data-pid="${p.id}" title="Descer">▼</button>
+              <button class="icon" data-seat="spectate" data-pid="${p.id}" title="Mover para plateia">👁</button>
+              ${p.id !== r.you ? `<button class="icon" data-seat="host" data-pid="${p.id}" title="Tornar anfitrião">👑</button><button class="icon" data-seat="kick" data-pid="${p.id}" title="Remover">✕</button>` : ''}` : (p.id === r.you ? '<button class="icon" data-seat="spectate" data-pid="' + p.id + '" title="Só assistir">👁</button>' : '')}
+            </span>
+          </li>`).join('')}</ol>
+        ${r.rules.teams ? '<p class="muted">Nos times, parceiros ficam frente a frente: jogadores 1 e 3 (ou 1 e 4 com 6 jogadores) formam o Time 1. Use ▲▼ para montar os times.</p>' : ''}
+        ${r.spectators.length ? `<h3>Plateia</h3><ul class="plist">${r.spectators.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="pname">${esc(p.name)}${p.id === r.hostId ? ' 👑' : ''}${p.id === r.you ? ' <em>(você)</em>' : ''}</span>
+          <span class="pctl">${isHost || p.id === r.you ? `<button class="icon" data-seat="play" data-pid="${p.id}" title="Entrar na mesa">🎴</button>` : ''}${isHost && p.id !== r.you ? `<button class="icon" data-seat="kick" data-pid="${p.id}" title="Remover">✕</button>` : ''}</span></li>`).join('')}</ul>` : ''}
+        <div class="start-row">
+          ${isHost ? `<button class="btn accent big" data-act="start" ${canStart ? '' : 'disabled'}>▶ Começar partida</button>` : '<p class="muted">Aguardando o anfitrião começar…</p>'}
+          ${startHint ? `<span class="muted">${esc(startHint)}</span>` : ''}
+          ${dp.ok && n >= 2 ? `<span class="muted">Distribuição: ${dp.hand} cartas por jogador, ${dp.middle} no centro.</span>` : ''}
+        </div>
+      </section>`);
+    setHTML(document.getElementById('lobbyRules'), rulesFormHTML(r.rules, isHost));
+  }
+
+  function rulesFormHTML(R, editable) {
+    const dis = editable ? '' : 'disabled';
+    const num = (key, label, min, max, hint = '') => `<label class="rule">${label}<input type="number" data-rule="${key}" min="${min}" max="${max}" value="${R[key]}" ${dis}>${hint ? `<small>${hint}</small>` : ''}</label>`;
+    const chk = (key, label, hint = '') => `<label class="rule chk"><input type="checkbox" data-rule="${key}" ${R[key] ? 'checked' : ''} ${dis}><span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
+    return `<section class="panel rules">
+      <div class="row-between"><h2>Regras da sala</h2>${editable ? '<button class="btn sm ghost" data-act="resetRules">Regras oficiais</button>' : '<span class="muted">Só o anfitrião altera</span>'}</div>
+      <div class="mode-pick">
+        <button class="mode ${R.mode === 'simple' ? 'on' : ''}" data-mode="simple" ${dis}><b>Simples</b><small>Junte ${R.triosToWin} trincas</small></button>
+        <button class="mode ${R.mode === 'spicy' ? 'on' : ''}" data-mode="spicy" ${dis}><b>🌶 Picante</b><small>${R.linkedToWin} trincas ligadas</small></button>
+      </div>
+      <div class="rules-grid">
+        ${chk('teams', 'Modo times (4 ou 6 jogadores)', 'Parceiros dividem trincas e trocam 1 carta em segredo')}
+        ${R.teams ? chk('swapOnScore', 'Nova troca quando o adversário pontua') : ''}
+        ${chk('instantWin', `Trinca de ${R.instantNumber} vence na hora`)}
+        ${R.instantWin ? num('instantNumber', 'Número da vitória instantânea', 1, R.maxNumber) : ''}
+        ${R.mode === 'simple' ? num('triosToWin', 'Trincas para vencer', 1, 10) : num('linkedToWin', 'Trincas ligadas para vencer', 2, 4)}
+        ${R.mode === 'spicy' ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
+        ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
+        ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
+      </div>
+      <details ${R.maxNumber !== 12 || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
+        <div class="rules-grid">
+          ${num('maxNumber', 'Cartas de 1 até', 4, 20, 'Oficial: 12')}
+          ${num('copies', 'Cartas iguais para formar o grupo', 2, 4, 'Oficial: 3 (trinca)')}
+          ${num('handSize', 'Cartas por mão', 0, 30, '0 = automático')}
+          ${num('middleSize', 'Cartas no centro', 0, 60, '0 = automático')}
+        </div>
+      </details>
+    </section>`;
+  }
+
+  async function sendRules(patch) {
+    const rules = { ...S.room.rules, ...patch };
+    await emit('rules', rules);
+  }
+
+  function onMainChange(e) {
+    const el = e.target;
+    if (el.dataset.rule) {
+      const val = el.type === 'checkbox' ? el.checked : Number(el.value);
+      sendRules({ [el.dataset.rule]: val });
+    }
+  }
+
+  async function onMainClick(e) {
+    const el = e.target.closest('[data-act],[data-seat],[data-mode]');
+    if (!el || el.disabled) return;
+    if (el.dataset.mode) return sendRules({ mode: el.dataset.mode });
+    if (el.dataset.seat) return emit('seat', { action: el.dataset.seat, playerId: el.dataset.pid });
+    const act = el.dataset.act;
+    if (act === 'start') return emit('start');
+    if (act === 'stop') { if (window.confirm('Encerrar a partida e voltar para a sala?')) emit('stop'); return; }
+    if (act === 'resetRules') return emit('rules', {});
+    if (act.startsWith('mid:')) return reveal({ type: 'middle', idx: Number(act.slice(4)) });
+    if (act.startsWith('low:')) return reveal({ type: 'hand', playerId: act.slice(4), end: 'low' });
+    if (act.startsWith('high:')) return reveal({ type: 'hand', playerId: act.slice(5), end: 'high' });
+    if (act.startsWith('swap:')) return emit('swap', Number(act.slice(5)));
+  }
+
+  let revealing = false;
+  async function reveal(action) {
+    if (revealing) return;
+    revealing = true;
+    await emit('reveal', action);
+    revealing = false;
+  }
+
+  // ---------- jogo ----------
+  function renderGame() {
+    const r = S.room;
+    const g = r.game;
+    const R = g.rules;
+    const me = g.players.find((p) => p.id === r.you);
+    const myTurn = g.turn === r.you && g.phase === 'playing';
+    const cur = g.players.find((p) => p.id === g.turn);
+    const isHost = r.hostId === r.you;
+    const names = Object.fromEntries(g.players.map((p) => [p.id, p.name]));
+    const teamName = (t) => R.teams ? `Time ${t + 1}` : g.players.find((p) => p.team === t).name;
+
+    // ordem: a partir de mim (eu embaixo), outros em cima
+    const myIdx = me ? g.players.indexOf(me) : -1;
+    const others = me ? [...g.players.slice(myIdx + 1), ...g.players.slice(0, myIdx)] : g.players;
+
+    let banner;
+    if (g.phase === 'over') {
+      const won = g.winner.playerIds.includes(r.you);
+      banner = `<div class="banner win">🏆 ${esc(g.winner.playerIds.map((id) => names[id]).join(' e '))} ${g.winner.playerIds.length > 1 ? 'venceram' : 'venceu'}! <small>(${esc(g.winner.reason)})</small>${won ? ' 🎉' : ''}
+        ${isHost ? '<button class="btn accent" data-act="start">Jogar de novo</button><button class="btn ghost" data-act="stop">Voltar à sala</button>' : ''}</div>`;
+    } else if (g.phase === 'swap') {
+      const waiting = g.swap.waiting.map((id) => names[id]).join(', ');
+      banner = g.swap.mustChoose
+        ? '<div class="banner turn">🤫 Troca secreta: clique numa carta da sua mão para dar ao seu parceiro.</div>'
+        : `<div class="banner">Aguardando troca secreta de: ${esc(waiting)}</div>`;
+    } else if (g.phase === 'resolving') {
+      const o = g.lastOutcome;
+      banner = o.type === 'trio'
+        ? `<div class="banner trio">✨ ${esc(names[o.by])} formou a trinca de ${o.v}!</div>`
+        : `<div class="banner miss">❌ Números diferentes! As cartas voltam… memorize!</div>`;
+    } else {
+      banner = myTurn
+        ? `<div class="banner turn">👉 Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Revele uma carta do centro ou a menor/maior de alguém.'}</div>`
+        : `<div class="banner">Vez de <b>${esc(cur.name)}</b>${g.revealed.length ? ` (procurando ${g.revealed[0].v})` : ''}</div>`;
+    }
+    const timer = r.turnDeadline && g.phase === 'playing' ? `<span class="timer" data-deadline="${r.turnDeadline}"></span>` : '';
+
+    const triosHTML = (team) => {
+      const list = g.trios[team] || [];
+      return list.length ? `<div class="trios">${list.map((v) => `<div class="trio-stack">${cardHTML(v, { small: true, rules: R })}</div>`).join('')}</div>` : '';
+    };
+
+    const handHTML = (p, mine) => {
+      const canAct = myTurn && (mine ? R.allowOwnHand : true);
+      const swapMode = mine && g.phase === 'swap' && g.swap.mustChoose;
+      const cards = p.hand.map((c, i) => {
+        let action = '';
+        let cls = c.up ? 'up' : '';
+        if (swapMode) { action = `swap:${c.id}`; cls += ' pick'; }
+        else if (canAct && !c.up && i === p.lowIdx) { action = `low:${p.id}`; cls += ' pick'; }
+        else if (canAct && !c.up && i === p.highIdx) { action = `high:${p.id}`; cls += ' pick'; }
+        if (mine && c.up) cls += ' shown';
+        return cardHTML(c.v, { cls, action, rules: R, small: !mine, title: action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
+      }).join('');
+      const btns = canAct && p.lowIdx >= 0 && !swapMode ? `<div class="hand-btns"><button class="btn sm" data-act="low:${p.id}">⬇ Menor</button><button class="btn sm" data-act="high:${p.id}">⬆ Maior</button></div>` : '';
+      return `<div class="hand ${mine ? 'mine' : ''}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
+    };
+
+    const seatHTML = (p) => `
+      <div class="seat ${p.id === g.turn ? 'active' : ''} ${R.teams ? `tm t${p.team}` : ''}">
+        <div class="seat-head"><b>${esc(p.name)}</b>${R.teams ? `<span class="team t${p.team}">Time ${p.team + 1}</span>` : ''}<span class="muted">${p.count} 🂠</span>
+          ${(r.players.find((x) => x.id === p.id) || {}).online === false ? '<span class="pill warn">offline</span>' : ''}</div>
+        ${handHTML(p, false)}
+        ${!R.teams ? triosHTML(p.team) : ''}
+      </div>`;
+
+    const middleHTML = g.middle.length
+      ? `<div class="middle">${g.middle.map((c, i) => c === null
+        ? '<div class="card empty"></div>'
+        : cardHTML(c.v, { cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
+      : '';
+
+    const teamsBoard = R.teams
+      ? `<div class="teams-board">${[...new Set(g.players.map((p) => p.team))].map((t) => `<div class="team-box t${t}"><b>Time ${t + 1}</b> <span class="muted">${esc(g.players.filter((p) => p.team === t).map((p) => p.name).join(' + '))}</span>${triosHTML(t) || '<span class="muted"> nenhuma trinca</span>'}</div>`).join('')}</div>`
+      : '';
+
+    const goal = R.mode === 'simple' ? `${R.triosToWin} trincas` : `${R.linkedToWin} trincas ligadas (soma/dif. ${R.linkTarget})`;
+
+    setHTML(document.getElementById('game'), `
+      <div class="game">
+        <div class="game-top">${banner}${timer}</div>
+        <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}
+          ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
+        <div class="seats">${others.map(seatHTML).join('')}</div>
+        ${teamsBoard}
+        <div class="table">
+          ${middleHTML ? `<div class="label">Centro</div>${middleHTML}` : '<div class="muted">Sem cartas no centro neste modo.</div>'}
+          <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, cls: 'pop' })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
+        </div>
+        ${me ? `<div class="seat me ${me.id === g.turn ? 'active' : ''}">
+          <div class="seat-head"><b>Sua mão</b>${R.teams ? `<span class="team t${me.team}">Time ${me.team + 1}</span>` : ''}<span class="muted">${R.allowOwnHand ? 'você pode revelar só a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></div>
+          ${handHTML(me, true)}
+          ${!R.teams ? triosHTML(me.team) : ''}
+        </div>` : '<div class="panel muted">Você está assistindo.</div>'}
+      </div>`);
+    tickTimers();
+  }
+
+  function tickTimers() {
+    document.querySelectorAll('.timer[data-deadline]').forEach((el) => {
+      const s = Math.max(0, Math.ceil((Number(el.dataset.deadline) - Date.now()) / 1000));
+      el.textContent = `⏱ ${s}s`;
+      el.classList.toggle('low', s <= 5);
+    });
+  }
+  setInterval(tickTimers, 500);
+
+  // ---------- socket ----------
+  socket.on('room', (room) => {
+    const prev = S.room;
+    S.room = room;
+    if (S.view !== 'room') return;
+    renderRoom();
+    // pequeno destaque quando vira a minha vez
+    if (room.game && room.game.turn === room.you && room.game.phase === 'playing' && (!prev || !prev.game || prev.game.turn !== room.you || prev.game.phase !== 'playing')) {
+      if (document.hidden) document.title = '👉 Sua vez! - TrioWeb';
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'TrioWeb'; });
+
+  socket.on('kicked', () => {
+    saveSession(null);
+    S.view = 'home'; S.room = null;
+    history.replaceState(null, '', '/');
+    renderHome();
+    toast('Você foi removido da sala.');
+  });
+
+  socket.on('connect', async () => {
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('sala') || '').toUpperCase();
+    if (S.session && (!code || code === S.session.code)) {
+      const res = await new Promise((resolve) => socket.emit('join', { code: S.session.code, token: S.session.token }, resolve));
+      if (res && res.ok && res.playerId === S.session.playerId) {
+        if (S.view !== 'room') enterRoom(res);
+        return;
+      }
+      saveSession(null);
+      if (S.view === 'room') { S.view = 'home'; renderHome(); toast('A sala não existe mais.'); }
+    }
+  });
+  socket.on('disconnect', () => { if (S.view === 'room') toast('Conexão perdida, tentando reconectar…'); });
+
+  renderHome();
+})();

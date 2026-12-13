@@ -1,0 +1,21 @@
+{
+  "name": "trioweb",
+  "version": "1.0.0",
+  "description": "TrioWeb: jogo de cartas de memória e dedução online, com salas, senha e chat",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}
