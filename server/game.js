@@ -129,6 +129,7 @@ class Game {
     this.lastOutcome = null; // {type:'trio'|'miss', v?, by}
     this.winner = null; // {team, reason, playerIds}
     this.log = [];
+    this.id = `${Date.now().toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
     if (this.rules.teams) this.startSwap(this.players.map((p) => p.team));
   }
 
@@ -342,6 +343,7 @@ class Game {
     const viewer = this.player(viewerId);
     const showAll = this.phase === 'over';
     return {
+      id: this.id,
       rules: this.rules,
       phase: this.phase,
       turn: this.current().id,

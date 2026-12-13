@@ -48,8 +48,8 @@
   }
 
   function cardHTML(v, opts = {}) {
-    const { cls = '', action = '', rules, title = '', small = false } = opts;
-    const attrs = action ? ` data-act="${esc(action)}" role="button" tabindex="0"` : '';
+    const { cls = '', action = '', rules, title = '', small = false, cid = null, extra = '' } = opts;
+    const attrs = (action ? ` data-act="${esc(action)}" role="button" tabindex="0"` : '') + (cid != null ? ` data-cid="${cid}"` : '') + extra;
     const t = title ? ` title="${esc(title)}"` : '';
     if (v == null) {
       return `<div class="card back ${small ? 'sm' : ''} ${cls}"${attrs}${t}><span class="logo">T</span></div>`;
@@ -91,7 +91,7 @@
           <button class="btn accent">Criar sala</button>
         </form>
       </div>
-      <button class="link" id="howBtn">📖 Como jogar</button>
+      <div class="home-links"><button class="link" id="howBtn">📖 Como jogar</button><button class="link" id="homeSound">${FX.muted ? '🔇 Sons desligados' : '🔊 Sons ligados'}</button></div>
       ${S.showRules ? howToHTML() : ''}
     </div>`;
     const getName = () => {
@@ -112,6 +112,7 @@
       const res = await emit('join', { name, code, password: document.getElementById('joinPw').value });
       if (res.ok) enterRoom(res);
     };
+    document.getElementById('homeSound').onclick = () => { FX.setMuted(!FX.muted); renderHome(); if (!FX.muted) FX.sfx.join(); };
     document.getElementById('howBtn').onclick = () => { S.showRules = !S.showRules; renderHome(); };
     if (code) document.getElementById(S.name ? 'joinPw' : 'name').focus();
   }
@@ -145,7 +146,7 @@
         <div class="logo-sm">Trio<span>Web</span></div>
         <div class="roominfo"><span>Sala <b id="roomCode"></b></span>
           <button class="btn sm ghost" id="copyLink" title="Copiar convite">🔗 Convidar</button></div>
-        <div class="top-actions"><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
+        <div class="top-actions"><button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
       </header>
       <div class="room-body">
         <main id="main"></main>
@@ -178,6 +179,10 @@
       history.replaceState(null, '', '/');
       renderHome();
     };
+    const sb = document.getElementById('soundBtn');
+    const paintSound = () => { sb.textContent = FX.muted ? '🔇' : '🔊'; sb.title = FX.muted ? 'Ligar sons' : 'Silenciar'; };
+    paintSound();
+    sb.onclick = () => { FX.setMuted(!FX.muted); paintSound(); if (!FX.muted) FX.sfx.join(); };
     document.getElementById('howTop').onclick = () => {
       const m = document.getElementById('modal');
       m.innerHTML = `<div class="modal-bg" data-close>${howToHTML().replace('<div class="panel how">', '<div class="panel how modal-card">')}</div>`;
@@ -383,7 +388,7 @@
 
     const triosHTML = (team) => {
       const list = g.trios[team] || [];
-      return list.length ? `<div class="trios">${list.map((v) => `<div class="trio-stack">${cardHTML(v, { small: true, rules: R })}</div>`).join('')}</div>` : '';
+      return list.length ? `<div class="trios">${list.map((v, i) => `<div class="trio-stack" data-trio="${team}-${i}">${cardHTML(v, { small: true, rules: R })}</div>`).join('')}</div>` : '';
     };
 
     const handHTML = (p, mine) => {
@@ -396,7 +401,7 @@
         else if (canAct && !c.up && i === p.lowIdx) { action = `low:${p.id}`; cls += ' pick'; }
         else if (canAct && !c.up && i === p.highIdx) { action = `high:${p.id}`; cls += ' pick'; }
         if (mine && c.up) cls += ' shown';
-        return cardHTML(c.v, { cls, action, rules: R, small: !mine, title: action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
+        return cardHTML(c.v, { cid: c.id, cls, action, rules: R, small: !mine, title: action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
       }).join('');
       const btns = canAct && p.lowIdx >= 0 && !swapMode ? `<div class="hand-btns"><button class="btn sm" data-act="low:${p.id}">⬇ Menor</button><button class="btn sm" data-act="high:${p.id}">⬆ Maior</button></div>` : '';
       return `<div class="hand ${mine ? 'mine' : ''}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
@@ -413,7 +418,7 @@
     const middleHTML = g.middle.length
       ? `<div class="middle">${g.middle.map((c, i) => c === null
         ? '<div class="card empty"></div>'
-        : cardHTML(c.v, { cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
+        : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${myTurn && !c.up ? 'pick' : ''}`, action: myTurn && !c.up ? `mid:${i}` : '', rules: R })).join('')}</div>`
       : '';
 
     const teamsBoard = R.teams
@@ -431,7 +436,7 @@
         ${teamsBoard}
         <div class="table">
           ${middleHTML ? `<div class="label">Centro</div>${middleHTML}` : '<div class="muted">Sem cartas no centro neste modo.</div>'}
-          <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, cls: 'pop' })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
+          <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, extra: ` data-rid="${x.cardId}"` })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
         </div>
         ${me ? `<div class="seat me ${me.id === g.turn ? 'active' : ''}">
           <div class="seat-head"><b>Sua mão</b>${R.teams ? `<span class="team t${me.team}">Time ${me.team + 1}</span>` : ''}<span class="muted">${R.allowOwnHand ? 'você pode revelar só a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></div>
@@ -446,10 +451,119 @@
     document.querySelectorAll('.timer[data-deadline]').forEach((el) => {
       const s = Math.max(0, Math.ceil((Number(el.dataset.deadline) - Date.now()) / 1000));
       el.textContent = `⏱ ${s}s`;
+      if (s <= 5 && s > 0 && el.dataset.last !== String(s) && S.room && S.room.game && S.room.game.turn === S.room.you) FX.sfx.tick();
+      el.dataset.last = String(s);
       el.classList.toggle('low', s <= 5);
     });
   }
   setInterval(tickTimers, 500);
+
+  // ---------- animações e sons a partir das mudanças de estado ----------
+  function addAnim(el, cls, delayMs = 0) {
+    if (!el) return;
+    if (delayMs) el.style.animationDelay = `${delayMs}ms`;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+  function juice(prevRoom, room) {
+    const sfx = FX.sfx;
+    // chat
+    if (prevRoom) {
+      const before = prevRoom.chat.length ? prevRoom.chat[prevRoom.chat.length - 1].id : null;
+      const idx = room.chat.findIndex((m) => m.id === before);
+      const fresh = room.chat.slice(idx + 1);
+      const list = document.getElementById('chatList');
+      if (fresh.length && list) {
+        const els = list.children;
+        for (let i = els.length - fresh.length; i < els.length; i++) addAnim(els[i], 'slide-in');
+        if (fresh.some((m) => !m.sys && m.fromId !== room.you)) sfx.chat();
+      }
+      if (!room.game && room.players.length > prevRoom.players.length) sfx.join();
+    }
+    const g = room.game;
+    const pg = prevRoom && prevRoom.game && g && prevRoom.game.id === g.id ? prevRoom.game : null;
+    if (!g) return;
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => document.querySelectorAll(sel);
+    if (!pg) {
+      // partida nova: distribuir cartas
+      sfx.shuffle();
+      $$('#game .card').forEach((el, i) => addAnim(el, 'deal', Math.min(i * 22, 900)));
+      if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
+      return;
+    }
+    // novas revelações
+    const prevIds = new Set(pg.revealed.map((r) => r.cardId));
+    const fresh = g.revealed.filter((r) => !prevIds.has(r.cardId));
+    fresh.forEach((r) => {
+      $$(`[data-cid="${r.cardId}"]`).forEach((el) => addAnim(el, 'flip'));
+      addAnim($(`[data-rid="${r.cardId}"]`), 'flip-in');
+    });
+    if (fresh.length) {
+      const vals = g.revealed.map((r) => r.v);
+      const same = vals.every((v) => v === vals[0]);
+      const last = fresh[fresh.length - 1].v;
+      if (g.phase === 'resolving' && g.lastOutcome.type === 'trio') {
+        sfx.flip(last, vals.length);
+        setTimeout(() => sfx.trio(last), 120);
+        const zone = $('.revealed-zone');
+        zone && zone.querySelectorAll('.card').forEach((el, i) => addAnim(el, 'trio-glow', i * 60));
+        const c = FX.centerOf(zone);
+        setTimeout(() => FX.burst(c.x, c.y, { n: 48 }), 150);
+        FX.bigText(`TRINCA DE ${last}!`, 'trio');
+      } else if (g.phase === 'resolving' && g.lastOutcome.type === 'miss') {
+        sfx.flip(last, 1);
+        setTimeout(() => sfx.miss(), 140);
+        setTimeout(() => addAnim($('.revealed-zone'), 'shake'), 150);
+      } else if (same && vals.length >= 2) {
+        sfx.flip(last, vals.length);
+        setTimeout(() => sfx.match(last), 90);
+        $$('.revealed-zone .card').forEach((el) => addAnim(el, 'pulse-match'));
+      } else {
+        sfx.flip(last, 1);
+      }
+    }
+    // cartas que voltaram a ficar viradas (erro)
+    if (pg.phase === 'resolving' && pg.lastOutcome && pg.lastOutcome.type === 'miss' && g.phase !== 'resolving') {
+      pg.revealed.forEach((r) => $$(`[data-cid="${r.cardId}"]`).forEach((el) => addAnim(el, 'flipback')));
+    }
+    // trinca guardada
+    Object.keys(g.trios).forEach((t) => {
+      const before = (pg.trios[t] || []).length;
+      for (let i = before; i < g.trios[t].length; i++) {
+        const el = $(`[data-trio="${t}-${i}"]`);
+        addAnim(el, 'land');
+        if (el) { const c = FX.centerOf(el); FX.burst(c.x, c.y, { n: 18, speed: 4, size: 5 }); }
+      }
+    });
+    // troca secreta concluída
+    if (pg.phase === 'swap' && g.phase !== 'swap') sfx.swap();
+    // fim de jogo
+    if (g.phase === 'over' && pg.phase !== 'over') {
+      const won = g.winner.playerIds.includes(room.you);
+      const spectator = !g.players.some((p) => p.id === room.you);
+      setTimeout(() => (won || spectator ? sfx.win() : sfx.lose()), 250);
+      FX.confetti(won ? 3500 : 1800);
+      FX.bigText(won ? 'VOCÊ VENCEU!' : 'FIM DE JOGO', won ? 'win' : '');
+      addAnim($('.banner.win'), 'bounce-in');
+      return;
+    }
+    // minha vez
+    const myTurnNow = g.turn === room.you && g.phase === 'playing';
+    const myTurnBefore = pg.turn === room.you && pg.phase === 'playing';
+    if (myTurnNow && !myTurnBefore) {
+      sfx.yourTurn();
+      addAnim($('.seat.me'), 'glow-turn');
+      addAnim($('.banner.turn'), 'bounce-in');
+      if (document.hidden) document.title = '👉 Sua vez! - TrioWeb';
+    } else if (g.turn !== pg.turn || g.phase !== pg.phase) {
+      addAnim($('.game-top .banner'), 'slide-down');
+    }
+  }
+
+  // som suave nos botões
+  document.addEventListener('click', (e) => { if (e.target.closest('.btn, .mode, .icon, .tab')) FX.sfx.click(); }, true);
 
   // ---------- socket ----------
   socket.on('room', (room) => {
@@ -457,10 +571,7 @@
     S.room = room;
     if (S.view !== 'room') return;
     renderRoom();
-    // pequeno destaque quando vira a minha vez
-    if (room.game && room.game.turn === room.you && room.game.phase === 'playing' && (!prev || !prev.game || prev.game.turn !== room.you || prev.game.phase !== 'playing')) {
-      if (document.hidden) document.title = '👉 Sua vez! - TrioWeb';
-    }
+    try { juice(prev, room); } catch (e) { console.warn(e); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'TrioWeb'; });
 
