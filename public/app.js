@@ -407,13 +407,21 @@
       return `<div class="hand ${mine ? 'mine' : ''}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
     };
 
-    const seatHTML = (p) => `
-      <div class="seat ${p.id === g.turn ? 'active' : ''} ${R.teams ? `tm t${p.team}` : ''}">
-        <div class="seat-head"><b>${esc(p.name)}</b>${R.teams ? `<span class="team t${p.team}">Time ${p.team + 1}</span>` : ''}<span class="muted">${p.count} 🂠</span>
-          ${(r.players.find((x) => x.id === p.id) || {}).online === false ? '<span class="pill warn">offline</span>' : ''}</div>
+    const initial = (n) => esc((n || '?').trim().charAt(0).toUpperCase());
+    const seatHTML = (p, i, total) => {
+      const x = total === 1 ? 0 : -1 + (2 * i) / (total - 1);
+      const online = (r.players.find((x) => x.id === p.id) || {}).online !== false;
+      return `
+      <div class="seat opp ${p.id === g.turn ? 'active' : ''} ${R.teams ? `tm t${p.team}` : ''} ${online ? '' : 'away'}" style="--x:${x.toFixed(3)}" data-pid="${esc(p.id)}">
+        <div class="seat-head">
+          <span class="avatar a${i % 6}${R.teams ? ` t${p.team}` : ''}">${initial(p.name)}</span>
+          <span class="who"><b>${esc(p.name)}</b>
+            <span class="muted">${p.count} carta${p.count === 1 ? '' : 's'}${online ? '' : ' · offline'}${R.teams ? ` · Time ${p.team + 1}` : ''}</span></span>
+        </div>
         ${handHTML(p, false)}
         ${!R.teams ? triosHTML(p.team) : ''}
       </div>`;
+    };
 
     const middleHTML = g.middle.length
       ? `<div class="middle">${g.middle.map((c, i) => c === null
@@ -432,14 +440,18 @@
         <div class="game-top">${banner}${timer}</div>
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
-        <div class="seats">${others.map(seatHTML).join('')}</div>
-        ${teamsBoard}
-        <div class="table">
-          ${middleHTML ? `<div class="label">Centro</div>${middleHTML}` : '<div class="muted">Sem cartas no centro neste modo.</div>'}
-          <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, extra: ` data-rid="${x.cardId}"` })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
+        <div class="board">
+          <div class="felt" data-count="${others.length}">
+            <div class="ring">${others.map((p, i) => seatHTML(p, i, others.length)).join('')}</div>
+            <div class="center">
+              ${middleHTML ? `<div class="label">Centro da mesa</div>${middleHTML}` : '<div class="label">Sem cartas no centro neste modo</div>'}
+              <div class="revealed-zone">${g.revealed.length ? g.revealed.map((x) => cardHTML(x.v, { rules: R, extra: ` data-rid="${x.cardId}"` })).join('') : '<span class="muted">Cartas reveladas nesta vez aparecem aqui</span>'}</div>
+            </div>
+          </div>
         </div>
+        ${teamsBoard}
         ${me ? `<div class="seat me ${me.id === g.turn ? 'active' : ''}">
-          <div class="seat-head"><b>Sua mão</b>${R.teams ? `<span class="team t${me.team}">Time ${me.team + 1}</span>` : ''}<span class="muted">${R.allowOwnHand ? 'você pode revelar só a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></div>
+          <div class="seat-head"><span class="avatar me${R.teams ? ` t${me.team}` : ''}">${initial(me.name)}</span><span class="who"><b>Sua mão</b><span class="muted">${R.teams ? `Time ${me.team + 1} · ` : ''}${R.allowOwnHand ? 'só você vê estas cartas; pode revelar a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></span></div>
           ${handHTML(me, true)}
           ${!R.teams ? triosHTML(me.team) : ''}
         </div>` : '<div class="panel muted">Você está assistindo.</div>'}
