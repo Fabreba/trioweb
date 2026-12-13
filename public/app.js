@@ -151,9 +151,8 @@
       <div class="room-body">
         <main id="main"></main>
         <aside class="side">
-          <div class="tabs"><button data-tab="chat" class="tab active">💬 Chat <span id="unread" class="badge hidden"></span></button><button data-tab="log" class="tab">📜 Jogadas</button></div>
+          <div class="tabs"><div class="tab active">💬 Chat</div></div>
           <div id="chatList" class="chat-list"></div>
-          <div id="logList" class="chat-list hidden"></div>
           <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="300" placeholder="Mensagem..." autocomplete="off"><button class="btn sm primary">Enviar</button></form>
         </aside>
       </div>
@@ -188,7 +187,6 @@
       m.innerHTML = `<div class="modal-bg" data-close>${howToHTML().replace('<div class="panel how">', '<div class="panel how modal-card">')}</div>`;
       m.querySelector('[data-close]').onclick = (e) => { if (e.target.hasAttribute('data-close')) m.innerHTML = ''; };
     };
-    document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; updateTabs(); }; });
     document.getElementById('main').addEventListener('click', onMainClick);
     document.getElementById('main').addEventListener('change', onMainChange);
     if (S.room) renderRoom();
@@ -202,21 +200,6 @@
     return true;
   }
 
-  function updateTabs() {
-    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
-    document.getElementById('chatList').classList.toggle('hidden', S.tab !== 'chat');
-    document.getElementById('logList').classList.toggle('hidden', S.tab !== 'log');
-    if (S.tab === 'chat') { S.chatSeen = S.room ? S.room.chat.length : 0; renderUnread(); }
-  }
-
-  function renderUnread() {
-    const el = document.getElementById('unread');
-    if (!el || !S.room) return;
-    const n = S.tab === 'chat' ? 0 : S.room.chat.filter((m) => !m.sys).length - S.chatSeenUser;
-    el.textContent = n > 0 ? n : '';
-    el.classList.toggle('hidden', !(n > 0));
-  }
-
   function renderRoom() {
     const r = S.room;
     document.getElementById('roomCode').textContent = r.code;
@@ -227,12 +210,6 @@
       ? `<div class="msg sys">${esc(m.text)}</div>`
       : `<div class="msg ${m.fromId === r.you ? 'me' : ''}"><b>${esc(m.from)}</b> ${esc(m.text)}</div>`).join(''));
     if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
-    if (S.tab === 'chat') S.chatSeenUser = r.chat.filter((m) => !m.sys).length;
-    if (S.chatSeenUser === undefined) S.chatSeenUser = r.chat.filter((m) => !m.sys).length;
-    renderUnread();
-    const logEl = document.getElementById('logList');
-    setHTML(logEl, r.game ? r.game.log.map((l) => `<div class="msg sys">${esc(l.text)}</div>`).join('') : '<div class="msg sys">As jogadas aparecem aqui durante a partida.</div>');
-    logEl.scrollTop = logEl.scrollHeight;
 
     const main = document.getElementById('main');
     if (!r.game) {

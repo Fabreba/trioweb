@@ -212,3 +212,13 @@ test('trinca com duas cartas da própria mão e uma de outro jogador', () => {
   g.resolve();
   assert.deepStrictEqual(g.trios[me.team], [1]);
 });
+
+test('a visão do jogo não expõe histórico de cartas reveladas', () => {
+  const g = new Game(P(3), {});
+  const me = g.current();
+  const other = g.players.find((p) => p !== me);
+  g.reveal(me.id, { type: 'hand', playerId: other.id, end: 'low' });
+  const v = g.viewFor('p0');
+  assert.strictEqual(v.log, undefined);
+  assert.ok(!JSON.stringify(v).includes('revelou'));
+});

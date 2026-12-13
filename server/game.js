@@ -369,7 +369,6 @@ class Game {
         ? { mustChoose: viewer ? viewer.id in this.pendingSwaps && this.pendingSwaps[viewer.id] === null : false,
             waiting: Object.entries(this.pendingSwaps).filter(([, c]) => c === null).map(([id]) => id) }
         : null,
-      log: this.log.slice(-25),
     };
   }
 }
