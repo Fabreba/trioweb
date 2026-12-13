@@ -24,7 +24,7 @@ test('sala com senha, chat, regras e partida', async (t) => {
   assert.ok((await call(c, 'join', { name: 'Caio', code: created.code.toLowerCase(), password: 'segredo' })).ok);
   // só anfitrião muda regra
   assert.strictEqual((await call(b, 'rules', { mode: 'spicy' })).ok, false);
-  assert.ok((await call(a, 'rules', { mode: 'spicy', turnSeconds: 30 })).ok);
+  assert.ok((await call(a, 'rules', { mode: 'spicy', turnSeconds: 30, cartada: true })).ok);
   await call(a, 'chat', 'oi gente');
   await wait(450);
   const view = await new Promise((r) => { b.once('room', r); call(a, 'chat', 'segunda'); });
@@ -45,6 +45,12 @@ test('sala com senha, chat, regras e partida', async (t) => {
   // não-vez não joga
   const other = [a, b, c].find((s) => s !== cur);
   assert.strictEqual((await call(other, 'reveal', { type: 'middle', idx: 1 })).ok, false);
+  const deadline = room.turnDeadline;
+  const bid = { game:v.game.id, round:v.game.round, ids:v.game.middle.slice(0,3).map(c => c.id) };
+  assert.equal((await call(cur,'cartada',bid)).ok,false);
+  assert.equal((await call(other,'cartada',bid)).ok,true);
+  assert.equal(room.turnDeadline,deadline);
+  assert.equal((await call(other,'cartada',bid)).ok,false);
   // reconexão com token
   const tokenB = room.members[1].token;
   b.disconnect();

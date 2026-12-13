@@ -2,6 +2,9 @@
 (() => {
   'use strict';
   let ctx = null;
+  let music, clock, beat = 0, nextBeat = 0;
+  let jazz = localStorage.getItem('trioweb.jazz') === '1';
+  let mix = Number(localStorage.getItem('trioweb.mix') ?? 38);
   let master = null;
   let muted = localStorage.getItem('trioweb.muted') === '1';
   let volume = Number(localStorage.getItem('trioweb.volume') || 0.7);
@@ -17,7 +20,10 @@
       lp.type = 'lowpass';
       lp.frequency.value = 5200;
       master.connect(lp).connect(comp).connect(ctx.destination);
+      music = ctx.createGain();
+      music.connect(master);
       applyVolume();
+      updateMusic();
       // eco suave para dar "aconchego"
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = 0.18;
@@ -159,7 +165,7 @@
     resize();
     addEventListener('resize', resize);
   }
-  const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = () => document.documentElement.classList.contains('still') || window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop() {
     cx.clearRect(0, 0, innerWidth, innerHeight);
     parts = parts.filter((p) => p.life > 0);
@@ -237,14 +243,139 @@
     setTimeout(() => el.remove(), 1600);
   }
 
+  // Oito compassos originais em 4/4. Baixo, piano elétrico e vassourinhas.
+  const score = [
+    [38, [53,60,64,69], [74,76,77,81]], [43, [53,59,64,69], [79,76,74,71]],
+    [36, [52,59,62,67], [72,76,79,83]], [33, [49,55,60,65], [81,77,76,73]],
+    [38, [53,57,60,64], [74,77,81,84]], [43, [53,59,62,69], [83,79,76,74]],
+    [40, [55,59,62,66], [76,79,83,86]], [33, [49,55,58,64], [85,81,79,76]]
+  ];
+  function key(midi, at, length, level, type = 'sine') {
+    const tone = ctx.createOscillator(), env = ctx.createGain();
+    tone.type = type;
+    tone.frequency.value = 440 * 2 ** ((midi-69)/12);
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(level, at + .014);
+    env.gain.exponentialRampToValueAtTime(.0001, at + length);
+    tone.connect(env).connect(music);
+    tone.start(at); tone.stop(at + length);
+  }
+  function scheduleMusic() {
+    const gap = 60 / 88;
+    if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + .025;
+    while (nextBeat < ctx.currentTime + .18) {
+      const bar = Math.floor(beat / 4) % score.length, i = beat % 4;
+      const [root, voicing, phrase] = score[bar];
+      const t = nextBeat;
+      key([root, root+7, root+12, score[(bar+1)%8][0]-1][i], t, .62, .21, 'triangle');
+      if (i === 0 || i === 2) voicing.forEach((n,k) => key(n, t + (i ? .42 : .03) + k*.012, 1.25, .087));
+      if ((i+bar)%3 && beat%64 < 48) {
+        const onset = t + (i%2 ? gap*.65 : 0);
+        key(phrase[i], onset, .82, .102);
+        key(phrase[i]+12, onset, .15, .026);
+      }
+      if (i%2) {
+        const brush = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+        brush.buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate*.23), ctx.sampleRate);
+        const data = brush.buffer.getChannelData(0);
+        for (let j=0;j<data.length;j++) data[j] = (Math.random()-.5)*.15*Math.sin(Math.PI*j/data.length);
+        filter.type = 'bandpass'; filter.frequency.value = 3800;
+        brush.connect(filter).connect(music); brush.start(t);
+      }
+      beat++; nextBeat += gap;
+    }
+  }
+  function updateMusic() {
+    if (!music) return;
+    const play = jazz && !muted && !document.hidden && mix > 0;
+    const duck = document.querySelector('.cinema') ? .18 : 1;
+    music.gain.setTargetAtTime(play ? mix/100 * duck : 0, ctx.currentTime, .045);
+    if (play && !clock) { scheduleMusic(); clock = setInterval(scheduleMusic, 70); }
+    if (!play && clock) { clearInterval(clock); clock = null; }
+  }
+  document.addEventListener('visibilitychange', updateMusic);
+
+  function closeBid() {
+    const stage = document.querySelector('.cinema');
+    if (stage) { stage.remove(); updateMusic(); }
+  }
+  function showBid(name, cards, hit, value) {
+    closeBid();
+    const stage = document.createElement('section');
+    stage.className = 'cinema';
+    stage.setAttribute('role','status');
+    stage.innerHTML = `<strong></strong><div>${cards}</div><b></b>`;
+    stage.querySelector('strong').textContent = 'Cartada de ' + name;
+    document.body.append(stage);
+    updateMusic();
+    pluck(98,0,{dur:.7,gain:.38});
+    noise(.12,.29,{gain:.15,from:800,to:3000});
+    const reveal = () => {
+      if (!stage.isConnected) return;
+      stage.querySelector('b').textContent = hit ? 'Trinca de ' + value + '!' : 'Errou e perde a próxima vez';
+      if (hit) sfx.trio(value); else sfx.miss();
+    };
+    if (reduce()) reveal(); else setTimeout(reveal, 690);
+    setTimeout(() => { if (stage.isConnected) closeBid(); }, 1850);
+  }
+
+  // Mola amortecida. O passo limitado mantém a integração estável em telas lentas.
+  let lifted;
+  function release() {
+    if (!lifted) return;
+    const { el, frame } = lifted;
+    cancelAnimationFrame(frame);
+    el.style.removeProperty('--tilt');
+    lifted = null;
+  }
+  function spring(now) {
+    const s = lifted;
+    if (!s || !s.el.isConnected || reduce()) return release();
+    const dt = Math.min(.024, Math.max(0, (now-s.last)/1000));
+    s.last = now;
+    for (const k of ['x','y','z']) {
+      const v = 'v'+k;
+      s[v] += ((s.goal[k]-s[k])*350 - 25*s[v])*dt;
+      s[k] += s[v]*dt;
+    }
+    s.el.style.setProperty('--tilt', 'perspective(480px) translateY(' + (-s.z*8) +
+      'px) rotateX(' + s.y + 'deg) rotateY(' + s.x + 'deg) scale(' + (1+s.z*.075) + ')');
+    if (['x','y','z'].every(k => Math.abs(s.goal[k]-s[k])<.012 && Math.abs(s['v'+k])<.04)) {
+      if (!s.goal.z) release();
+      else s.frame = 0;
+    } else s.frame = requestAnimationFrame(spring);
+  }
+  function aim(el,x,y,z) {
+    if (lifted?.el !== el) release();
+    if (!el) return;
+    lifted ||= {el,x:0,y:0,z:0,vx:0,vy:0,vz:0,last:performance.now()};
+    lifted.goal = {x,y,z};
+    if (!lifted.frame) lifted.frame = requestAnimationFrame(spring);
+  }
+  document.addEventListener('pointermove', e => {
+    if (reduce() || e.pointerType !== 'mouse') return;
+    const card = e.target.closest('.card.pick');
+    if (!card) { if (lifted?.goal.z) aim(lifted.el,0,0,0); return; }
+    const r = card.getBoundingClientRect();
+    aim(card, ((e.clientX-r.left)/r.width-.5)*24, (.5-(e.clientY-r.top)/r.height)*22, 1);
+  });
+  window.addEventListener('blur', release);
+  document.addEventListener('pointerdown', release);
+  document.addEventListener('pointerout', e => { if (!e.relatedTarget) release(); });
+
   window.FX = {
+    showBid, closeBid, reduce,
+    get jazz() { return jazz; },
+    get mix() { return mix; },
+    setJazz(on) { jazz = on; localStorage.setItem('trioweb.jazz', Number(on)); ac(); updateMusic(); },
+    setMix(n) { mix = n; localStorage.setItem('trioweb.mix', n); updateMusic(); },
     sfx,
     burst,
     confetti,
     centerOf,
     bigText,
     get muted() { return muted; },
-    setMuted(m) { muted = !!m; localStorage.setItem('trioweb.muted', muted ? '1' : '0'); ac(); applyVolume(); },
+    setMuted(m) { muted = !!m; localStorage.setItem('trioweb.muted', muted ? '1' : '0'); ac(); applyVolume(); updateMusic(); },
     get volume() { return volume; },
     setVolume(v) { volume = Math.max(0, Math.min(1, v)); localStorage.setItem('trioweb.volume', String(volume)); applyVolume(); },
   };

@@ -254,11 +254,11 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
 .fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
 .sound-btn { min-width: 38px; }
 
-.card.pick { transition: transform .2s ease-out, box-shadow .2s; }
+.card.pick { transform: var(--tilt, none); transition: box-shadow .2s; }
 .card.pick:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .card.pick:hover {
-    z-index: 3; transform: perspective(460px) translateY(-7px) rotateX(10deg) rotateY(-9deg) scale(1.06);
+    z-index: 3;
     box-shadow: 0 0 0 2px var(--primary), 0 14px 16px #00171988;
   }
   .card.pick:active { transform: scale(.96); }
@@ -437,4 +437,93 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
   .center .label { margin-bottom: 0; }
   .revealed-zone { margin-top: 0; text-align: center; }
   .card .links { font-size: .55rem; }
+}
+
+/* O número é o sinal principal, a fauna e o friso complementam a leitura. */
+.card.face { color: #171f2c; font-family: system-ui,sans-serif; }
+.card.face .num { font-variant-numeric: tabular-nums; line-height: 1; }
+.card.face:has(.animal) .num {
+  position: absolute; top: 4%; font-size: calc(var(--cw) * .471); letter-spacing: -.04em;
+}
+.animal {
+  position: absolute; width: 64%; aspect-ratio: 1; bottom: 9%; pointer-events: none;
+  background: url(fauna.svg) no-repeat 0 0/1200% 100%;
+}
+.card:has(.links) .animal { bottom: 19%; width: 55%; }
+.card.face:not(.special) {
+  background: linear-gradient(180deg, hsl(var(--h) 85% 77%), hsl(var(--h) 83% 91%) 56%, #fff7dc);
+}
+.card.face::before { border: 2px solid hsl(var(--h) 68% 34%); opacity: .8; inset: 0; }
+.card.face .links { font: bold calc(var(--cw)*.162) system-ui,sans-serif; opacity: 1; bottom: 3px; }
+.card.face .star { right: 3px; top: 3px; font-size: .65rem; }
+.card.sm.face .num { font-size: calc(var(--cw)*.54); }
+.card.marked { box-shadow: 0 0 0 3px #ffc85a; z-index: 2; }
+.card.marked::after {
+  content: '✓'; position: absolute; top: -7px; left: -6px; width: 20px; height: 20px;
+  border-radius: 50%; background: #ffcc50; color: #111; font: bold 16px/20px sans-serif; text-align: center;
+}
+.game:has(.bidbar) .seat.opp .hand { padding: 0; gap: 5px; }
+.game:has(.bidbar) .seat.opp .hand .card { margin: 0; }
+.game:has(.bidbar) .ring {
+  position: static; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr));
+  gap: 12px; height: auto; margin-bottom: 12px;
+}
+.game:has(.bidbar) .felt { padding: 14px; border-radius: 24px; }
+.game:has(.bidbar) .seat.opp { position: static; translate: none; max-inline-size: none; inline-size: auto; }
+.bidbar { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; padding: 10px;
+  position: sticky; top: 0; z-index: 5; background: #123638; border: 1px solid #e7c175; border-radius: 12px; }
+.bidbar span { font-size: .82rem; flex: 1 1 160px; }
+.game > :is(.bidbar,.pill,.btn) { margin-bottom: 1.35rem; }
+.game > .pill { display: inline-block; }
+#prefsBtn { width: auto; box-shadow: none; margin: 0; background: transparent; color: inherit; font-size: .86rem; padding: 6px; }
+#prefs { background: #103e40; color: #fff5dc; border: 1px solid #eac37f; border-radius: 18px; padding: 24px; max-width: min(94vw,390px); }
+#prefs::backdrop { background: #001517b3; }
+#prefs label { display: flex; align-items: center; gap: .6rem; color: inherit; margin: 18px 0; font-size: 1rem; }
+#prefs input { width: 20px; height: 20px; flex-shrink: 0; margin: 0; accent-color: #ffbc45; }
+#prefs input[type=range] { width: 48%; }
+.top-actions { flex-wrap: wrap; }
+.home-links { flex-wrap: wrap; }
+.contrast .card.face, .contrast .card.face:not(.special) { background: white; color: black; border-color: #111; }
+.contrast .card.face::before, .contrast .animal { display: none; }
+.contrast .card.face:not(.sm) .num { position: static; font-size: calc(var(--cw)*.68); }
+.contrast .card.face .links { color: #000; font-size: calc(var(--cw)*.19); }
+.contrast .card.back { background: #07112e; border: 2px solid white; }
+.contrast .card.back::before { content: '◆'; color: white; }
+.contrast .card.pick { outline: 3px dashed #ffda32; outline-offset: 0; }
+.contrast .card.pick:focus-visible { outline: 4px solid #5dfcff; outline-offset: 2px; }
+.contrast .card.marked { outline: 3px solid #ffe632; }
+.contrast .card.up { outline: 3px double #fff; }
+.contrast .card.special { box-shadow: 0 0 0 2px #ffce3a; }
+.contrast .muted { color: #fff; }
+.cinema {
+  position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: 24px;
+  background: radial-gradient(ellipse,#165449f7,#02171afc); z-index: 70;
+  font: bold clamp(22px,4vw,46px) Georgia,serif; text-align: center; overflow-wrap: anywhere;
+  animation: curtain 1.8s ease both; pointer-events: none;
+}
+.cinema strong { color: #ffcf69; }
+.cinema > div { display: flex; gap: 2vw; perspective: 760px; }
+.cinema .card {
+  --cw: min(19vw,20vh,150px); --ch: calc(var(--cw)*1.42); transform-style: preserve-3d;
+  animation: turn-bid 1s ease-in-out both;
+}
+.cinema .card .star { font-size: calc(var(--cw)*.18); right: 6%; top: 5%; }
+.cinema .card::after {
+  content: ''; position: absolute; inset: -2px; background: #103e47 url(back.svg) center/cover;
+  transform: rotateY(180deg) translateZ(1px); backface-visibility: hidden; border-radius: 10px;
+}
+.cinema b { font: bold clamp(16px,3vw,28px) system-ui,sans-serif; min-height: 2em; }
+@keyframes curtain { 0%,100% { opacity:0; } 12%,90% { opacity:1; } }
+@keyframes turn-bid {
+  0% { transform: translateY(60px) rotateY(180deg) scale(.6); }
+  36% { transform: translateY(-10px) rotateY(180deg); }
+  59% { transform: rotateY(90deg) translateY(-18px); }
+  80% { transform: rotateY(-8deg) scale(1.05); }
+  100% { transform: rotateY(0); }
+}
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+.still .card.pick { transform: none; }
+.still .cinema .card::after { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  .cinema .card::after { display:none; }
 }

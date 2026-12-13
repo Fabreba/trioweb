@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="100" viewBox="0 0 1200 100">
+ <defs>
+  <g id="eye"><circle r="7" fill="#fff9de"/><circle r="4" fill="#10172a"/><circle cx="1" cy="-1" r="1.4" fill="white"/></g>
+ </defs>
+ <!-- Beija-flor -->
+ <g fill="#075e58">
+  <path d="M4 95 29 58Q8 50 5 7Q40 15 48 44C51 19 70 22 75 32L100 25 75 39Q66 73 35 75L14 95Z"/>
+  <path fill="#41c5a1" d="M11 16Q17 50 43 50Q39 30 11 16"/>
+  <path fill="#ed4064" d="M52 46 70 40Q60 66 33 69Z"/><use href="#eye" x="62" y="34"/>
+ </g>
+ <!-- Arara-vermelha -->
+ <g transform="translate(100)" fill="#bd2434">
+  <path d="M7 93Q21 66 18 36C17-4 80-8 81 31L63 57 56 92Z"/>
+  <ellipse fill="#fff2cc" cx="57" cy="34" rx="20" ry="19"/>
+  <path fill="#172942" d="M72 20Q103 30 85 62Q81 47 63 44ZM65 48 81 54 62 65Z"/>
+  <path fill="#ffba2d" d="M16 65 55 73 9 92Z"/><path fill="#086692" d="M13 77 42 83 6 94Z"/><use href="#eye" x="55" y="29"/>
+ </g>
+ <!-- Macaco-de-cheiro -->
+ <g transform="translate(200)" fill="#54312c">
+  <circle cx="15" cy="49" r="15"/><circle cx="85" cy="49" r="15"/><circle cx="50" cy="46" r="42"/>
+  <path fill="#ffca64" d="M50 39C12-3 3 63 31 67Q48 111 69 67C97 63 88-3 50 39"/>
+  <ellipse cx="50" cy="67" rx="16" ry="12"/><path d="M43 68Q50 74 57 68" fill="none" stroke="white" stroke-width="3"/>
+  <use href="#eye" x="31" y="46"/><use href="#eye" x="69" y="46"/>
+ </g>
+ <!-- Preguiça -->
+ <g transform="translate(300) rotate(-15 50 50)" fill="#684338">
+  <ellipse cx="50" cy="51" rx="46" ry="42"/><ellipse cx="50" cy="52" rx="40" ry="32" fill="#ffdfaf"/>
+  <path d="M13 61Q31 20 42 44Q45 53 19 69M87 61Q69 20 58 44Q55 53 81 69"/>
+  <ellipse cx="50" cy="55" rx="7" ry="5"/><path d="M39 66Q50 76 61 66" fill="none" stroke="#492e2a" stroke-width="3"/>
+  <use href="#eye" x="32" y="45"/><use href="#eye" x="68" y="45"/>
+ </g>
+ <!-- Boto -->
+ <g transform="translate(400)" fill="#bf3266">
+  <path d="M4 82Q0 48 29 32L19 13 47 24Q80 16 85 43L100 50Q92 63 63 54L42 80 44 57Q24 57 13 82L28 93 8 89 1 97Z"/>
+  <path d="M10 68Q28 32 63 41L93 52 60 50 24 57Z" fill="#ff94a6"/><use href="#eye" x="69" y="35"/>
+ </g>
+ <!-- Jacaré -->
+ <g transform="translate(500)" fill="#216037">
+  <path d="M2 34 14 37 21 23 30 33Q46 1 58 38L81 45Q101 26 96 58L46 69 90 74Q75 94 8 81Z"/>
+  <path fill="#a2c95d" d="M8 61 48 72 81 76 12 77Z"/><path fill="white" d="M43 59 53 70 57 58 67 68 72 56 82 65 88 54Z"/><use href="#eye" x="44" y="34"/>
+ </g>
+ <!-- Tucano -->
+ <g transform="translate(600)" fill="#0b2434">
+  <path d="M5 95Q16 72 11 40C8 4 42-4 58 18L59 54 37 96Z"/>
+  <path fill="#fff3c7" d="M50 18Q16 15 32 47L45 73Q68 52 50 18"/>
+  <path fill="#f78d28" d="M47 15Q98 1 97 53L80 42 53 43Z"/><path fill="#ffd748" d="M47 15Q80 6 90 25L51 33Z"/>
+  <path d="M83 18Q100 30 97 54L82 44Q91 29 83 18Z"/><use href="#eye" x="38" y="31"/>
+ </g>
+ <!-- Onça -->
+ <g transform="translate(700)" fill="#362121">
+  <circle cx="19" cy="22" r="16"/><circle cx="81" cy="22" r="16"/>
+  <path fill="#ee9621" d="M50 10Q2 8 8 54Q9 84 50 96Q91 84 92 54Q98 8 50 10"/>
+  <path d="M22 28 41 41 16 35M78 28 59 41 84 35M12 57 26 62 15 67M88 57 74 62 85 67"/>
+  <circle cx="50" cy="31" r="5"/><circle cx="39" cy="20" r="4"/><circle cx="61" cy="20" r="4"/>
+  <ellipse cx="50" cy="70" rx="21" ry="14" fill="#fff0c7"/><path d="M38 59H62L50 72Z"/>
+  <use href="#eye" x="32" y="47"/><use href="#eye" x="68" y="47"/>
+ </g>
+ <!-- Harpia -->
+ <g transform="translate(800)" fill="#26395a">
+  <path d="M9 87 22 54 2 18 34 31 26 4 49 20 68 1 66 24 98 13 79 49 90 88 51 98Z"/>
+  <path fill="#c7d6e2" d="M10 30 50 46 90 30 74 67 50 92 26 67Z"/>
+  <use href="#eye" x="32" y="49"/><use href="#eye" x="68" y="49"/><path fill="#c36916" d="M38 58Q50 43 62 58L50 79Z"/>
+ </g>
+ <!-- Sucuri -->
+ <g transform="translate(900)">
+  <path d="M20 78C100 103 93 52 55 58S15 22 61 25" fill="none" stroke="#35582b" stroke-width="23" stroke-linecap="round"/>
+  <path d="M20 78C100 103 93 52 55 58S15 22 61 25" fill="none" stroke="#bfcd4d" stroke-width="12" stroke-dasharray="6 10"/>
+  <ellipse cx="68" cy="24" rx="23" ry="17" fill="#35582b"/><use href="#eye" x="73" y="20"/>
+  <path d="M86 28 96 32 99 28M96 32 99 38" stroke="#bb1234" fill="none" stroke-width="3"/>
+ </g>
+ <!-- Borboleta -->
+ <g transform="translate(1000)">
+  <g id="wing"><path fill="#18234b" d="M50 51Q-9-30 5 39L21 60Q4 100 43 88L50 68Z"/>
+  <path fill="#159de4" d="M43 55Q10 10 12 33Q14 53 43 55M41 63Q16 61 25 81Q38 83 41 63"/><circle cx="29" cy="72" r="4" fill="white"/></g>
+  <use href="#wing" transform="translate(100) scale(-1 1)"/><path d="M39 20 50 45 61 20M50 45V81" stroke="#18234b" stroke-width="5" fill="none"/>
+ </g>
+ <!-- Arara-azul -->
+ <g transform="translate(1100)" fill="#273f9d">
+  <path d="M89 96Q78 65 82 42C85-4 24-7 20 32L38 63 44 95Z"/>
+  <path fill="#101c37" d="M30 18Q-10 36 14 67Q16 45 40 45L24 57 40 66Z"/>
+  <path fill="#ffc738" d="M31 59Q50 61 53 41Q59 73 33 68Z"/><circle cx="46" cy="30" r="12" fill="#ffcf3d"/><use href="#eye" x="46" y="30"/>
+  <path fill="#4378dc" d="M76 48 81 93 51 83Z"/>
+ </g>
+</svg>

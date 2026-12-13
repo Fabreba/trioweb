@@ -96,7 +96,7 @@ function schedule(room) {
       if (g.phase === 'over') onGameOver(room);
       schedule(room);
       broadcast(room);
-    }, REVEAL_PAUSE_MS);
+    }, g.lastOutcome.cartada ? Math.min(1800, REVEAL_PAUSE_MS) : REVEAL_PAUSE_MS);
     return;
   }
   if (g.phase === 'playing') {
@@ -291,6 +291,14 @@ io.on('connection', (socket) => {
     schedule(room);
     broadcast(room);
     return res;
+  }));
+
+  socket.on('cartada', handler(socket, data => {
+    const { room, me } = getRoom(socket);
+    if (!room.game || me.socketId !== socket.id) throw new Error('Partida indisponível.');
+    room.game.bid(me.id, data);
+    // Não reinicia o relógio nem avisa os adversários.
+    socket.emit('room', lobbyView(room, me.id));
   }));
 
   socket.on('swap', handler(socket, (cardId) => {
