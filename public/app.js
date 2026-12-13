@@ -1,14 +1,16 @@
 /* TrioWeb - cliente */
 (() => {
   'use strict';
-  const socket = io({ transports: ['websocket', 'polling'] });
+  localStorage.removeItem('trioweb.session');
+  const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 1200,
+    reconnectionDelayMax: 15000, randomizationFactor: 0.5 });
   const $app = document.getElementById('app');
   const $toast = document.getElementById('toast');
 
   const S = {
     view: 'home',
     room: null,
-    session: JSON.parse(localStorage.getItem('trioweb.session') || 'null'),
+    session: JSON.parse(sessionStorage.getItem('trioweb.session') || 'null'),
     name: localStorage.getItem('trioweb.name') || '',
     chatSeen: 0,
     tab: 'chat',
@@ -25,7 +27,12 @@
   }
   function emit(ev, data) {
     return new Promise((resolve) => {
-      socket.emit(ev, data, (res) => {
+      if (!socket.connected) {
+        toast('Aguarde a conexão com a sala.');
+        return resolve({ok:false});
+      }
+      socket.timeout(12000).emit(ev, data, (err, res) => {
+        if (err) res = {ok:false,error:'Sem resposta. Verifique sua conexão.'};
         if (!res || !res.ok) toast((res && res.error) || 'Erro de conexão');
         resolve(res || { ok: false });
       });
@@ -37,8 +44,8 @@
   }
   function saveSession(s) {
     S.session = s;
-    if (s) localStorage.setItem('trioweb.session', JSON.stringify(s));
-    else localStorage.removeItem('trioweb.session');
+    if (s) sessionStorage.setItem('trioweb.session', JSON.stringify(s));
+    else sessionStorage.removeItem('trioweb.session');
   }
   function linksOf(n, rules) {
     const out = [];
@@ -118,11 +125,11 @@
         <label>Seu apelido<input id="name" maxlength="20" value="${esc(S.name)}" placeholder="Como quer ser chamado?" autocomplete="nickname"></label>
         <form id="joinForm">
           <label>Código da sala<input id="joinCode" maxlength="5" value="${esc(code)}" placeholder="ABCDE" autocapitalize="characters" required></label>
-          <label>Senha da sala<input id="joinPw" type="password" placeholder="Se houver" autocomplete="current-password"></label>
+          <label>Senha da sala<input id="joinPw" type="password" maxlength="128" placeholder="Se houver" autocomplete="current-password"></label>
           <button class="btn accent">Entrar na sala <span>→</span></button>
         </form>
         <form id="createForm">
-          <label>Senha da sala<input id="createPw" type="password" placeholder="Opcional" autocomplete="new-password"></label>
+          <label>Senha da sala<input id="createPw" type="password" maxlength="128" placeholder="Opcional" autocomplete="new-password"></label>
           <button class="btn accent">Criar sala <span>→</span></button>
         </form>
         <div class="home-links"><button class="link" id="howBtn">Como jogar</button>${preferences()}<button class="link" id="homeSound"></button></div>
@@ -234,7 +241,7 @@
     };
     document.getElementById('leaveBtn').onclick = async () => {
       if (!confirmLeave()) return;
-      await emit('leave');
+      if (!(await emit('leave')).ok) return;
       saveSession(null);
       S.room = null; S.view = 'home';
       history.replaceState(null, '', '/');
@@ -416,14 +423,15 @@
     if (act.startsWith('mid:')) return reveal({ type: 'middle', idx: Number(act.slice(4)) });
     if (act.startsWith('low:')) return reveal({ type: 'hand', playerId: act.slice(4), end: 'low' });
     if (act.startsWith('high:')) return reveal({ type: 'hand', playerId: act.slice(5), end: 'high' });
-    if (act.startsWith('swap:')) return emit('swap', Number(act.slice(5)));
+    if (act.startsWith('swap:')) return emit('swap', {game:S.room.game.id, round:S.room.game.round, cardId:Number(act.slice(5))});
   }
 
   let revealing = false;
   async function reveal(action) {
     if (revealing) return;
     revealing = true;
-    await emit('reveal', action);
+    const g = S.room.game;
+    await emit('reveal', { ...action, game:g.id, round:g.round, step:g.revealed.length });
     revealing = false;
   }
 
@@ -715,13 +723,16 @@
     const params = new URLSearchParams(location.search);
     const code = (params.get('sala') || '').toUpperCase();
     if (S.session && (!code || code === S.session.code)) {
-      const res = await new Promise((resolve) => socket.emit('join', { code: S.session.code, token: S.session.token }, resolve));
+      const previous = S.session;
+      const res = await emit('join', { code: previous.code, token: previous.token });
+      if (S.session !== previous || !socket.connected) return;
       if (res && res.ok && res.playerId === S.session.playerId) {
+        saveSession({code: res.code, token:res.token, playerId:res.playerId});
         if (S.view !== 'room') enterRoom(res);
         return;
       }
       saveSession(null);
-      if (S.view === 'room') { S.view = 'home'; renderHome(); toast('A sala não existe mais.'); }
+      if (S.view === 'room') { S.view = 'home'; renderHome(); toast('Sessão encerrada. Entre novamente.'); }
     }
   });
   socket.on('disconnect', () => { if (S.view === 'room') toast('Conexão perdida, tentando reconectar…'); });
