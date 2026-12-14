@@ -258,18 +258,28 @@
     });
   }
 
-  function gust() {
+  function gust(previous) {
     const felt = document.querySelector('.felt');
     if (!felt || reduce() || document.hidden || !felt.animate) return;
     const bounds = felt.getBoundingClientRect();
     noise(0,1.15,{gain:.10,from:380,to:1450});
     noise(.32,1.05,{gain:.08,from:1350,to:320});
-    for (const card of felt.querySelectorAll('.middle .card:not(.empty)')) {
-      const offset = (card.getBoundingClientRect().left-bounds.left)/bounds.width;
-      card.animate([{translate:'0 0',rotate:'0deg'},{translate:'3px -4px',rotate:'4deg'},
-        {translate:'-1px 1px',rotate:'-1deg'},{translate:'0 0',rotate:'0deg'}],
-        {duration:450,delay:offset*680,easing:'ease-in-out'});
-    }
+    const grid = felt.querySelector('.middle');
+    const cards = Array.from(grid.children);
+    const slots = cards.map(card => [card.offsetLeft, card.offsetTop]);
+    const origins = new Map(previous.map((c,i) => [c?.id,slots[i]]));
+    grid.inert = true;
+    const moves = cards.map((card,i) => {
+      const from = origins.get(Number(card.dataset.cid));
+      if (!from || card.classList.contains('empty')) return;
+      const dx = from[0]-slots[i][0], dy = from[1]-slots[i][1];
+      return card.animate([
+        {translate:dx+'px '+dy+'px',rotate:'0deg'},
+        {translate:(dx*.5+12)+'px '+(dy*.5-18)+'px',rotate:'9deg'},
+        {translate:'0 0',rotate:'0deg'}
+      ], {duration:620,delay:120*from[0]/bounds.width,easing:'ease-in-out',fill:'backwards'}).finished;
+    });
+    Promise.allSettled(moves).then(() => { grid.inert = false; });
     const layer = document.createElement('div');
     layer.className = 'breeze';
     layer.setAttribute('aria-hidden','true');

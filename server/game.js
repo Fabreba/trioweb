@@ -20,6 +20,7 @@ const DEFAULT_RULES = {
   turnSeconds: 0,          // 0 = sem limite de tempo
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
   cartada: false,
+  windEvery: 4,            // trocas de turno entre ventanias, 0 desliga
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
 
@@ -36,6 +37,7 @@ function sanitizeRules(input = {}) {
   const r = { ...DEFAULT_RULES };
   if (input.mode === 'spicy' || input.mode === 'simple') r.mode = input.mode;
   r.cartada = input.cartada === true;
+  r.windEvery = clampInt(input.windEvery, 0, 20, r.windEvery);
   r.teams = !!input.teams;
   r.maxNumber = clampInt(input.maxNumber, 4, 20, r.maxNumber);
   r.copies = clampInt(input.copies, 2, 4, r.copies);
@@ -147,6 +149,8 @@ class Game {
     this.winner = null; // {team, reason, playerIds}
     this.log = [];
     this.round = 0;
+    this.windRound = null;
+    this.rng = rng;
     this.bids = new Map(); // ordem de confirmação no servidor
     this.used = new Set();
     this.skip = new Set();
@@ -364,9 +368,25 @@ class Game {
 
   advance() {
     this.round++;
+    const every = this.rules.windEvery;
+    if (every && this.round % every === 0) this.shuffleMiddle();
     do {
       this.turn = (this.turn + 1) % this.players.length;
     } while (this.skip.delete(this.current().id));
+  }
+
+  // Só depois de resolver a jogada e a Cartada. O ciclo de Sattolo
+  // muda toda carta de lugar, mantendo os espaços vazios nas mesmas casas.
+  shuffleMiddle() {
+    const slots = [];
+    this.middle.forEach((card, i) => { if (card && !card.up) slots.push(i); });
+    if (slots.length < 2) return;
+    for (let i = slots.length - 1; i > 0; i--) {
+      const a = slots[i], b = slots[Math.floor(this.rng() * i)];
+      [this.middle[a], this.middle[b]] = [this.middle[b], this.middle[a]];
+    }
+    this.windRound = this.round;
+    this.addLog('Ventania! As cartas do centro mudaram de lugar.');
   }
 
   noCardsLeft() {
@@ -425,6 +445,7 @@ class Game {
       phase: this.phase,
       turn: this.current().id,
       round: this.round,
+      windRound: this.windRound,
       bid: this.rules.cartada && viewer ? {
         used: this.used.has(viewerId),
         queued: this.phase !== 'over' && this.bids.has(viewerId),

@@ -83,6 +83,8 @@
         <label>Volume do jazz<input id="mix" type="range" min="0" max="100" value="${FX.mix}"></label>
         <label><input type="checkbox" id="contrast"> Alto contraste e números maiores</label>
         <label><input type="checkbox" id="still"> Reduzir movimento</label>
+        <label><input type="checkbox" id="wind" aria-describedby="windHint"> Efeitos da ventania</label>
+        <p class="muted" id="windHint">Controla o som e a animação neste aparelho. O anfitrião define a frequência em Regras da sala.</p>
         <button class="btn primary">Concluir</button>
       </form></dialog>`;
   }
@@ -96,6 +98,9 @@
       FX.setJazz(e.target.checked);
     };
     get('mix').oninput = e => FX.setMix(+e.target.value);
+    const wind = get('wind');
+    wind.checked = localStorage.getItem('trioweb.wind') !== '0';
+    wind.onchange = () => localStorage.setItem('trioweb.wind', Number(wind.checked));
     for (const key of ['contrast','still']) {
       const input = get(key);
       input.checked = localStorage.getItem('trioweb.' + key) === '1';
@@ -397,6 +402,7 @@
         ${chk('cartada', 'Cartada', 'Uma vez por partida, tente uma trinca fora da sua vez. Se errar, perde a próxima vez.')}
         ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
+        ${num('windEvery', 'Ventania a cada quantas trocas de turno?', 0, 20, 'De 1 a 20. Troca as cartas do centro de lugar para todos. Use 0 para desligar.')}
       </div>
       <details ${(!duel && R.maxNumber !== 12) || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
         <div class="rules-grid">
@@ -582,10 +588,12 @@
       : '';
 
     const goal = R.mode === 'simple' ? `${R.triosToWin} trincas` : `${R.linkedToWin} trincas ligadas (soma/dif. ${R.linkTarget})`;
+    const moved = g.windRound === g.round && g.phase === 'playing' && !g.revealed.length;
 
     setHTML(document.getElementById('game'), `
       <div class="game" data-phase="${g.phase}">
         <div class="game-top">${banner}${timer}</div>
+        ${moved ? '<div class="muted" role="status">🍃 Ventania: centro embaralhado.</div>' : ''}
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
         ${bidBar(g, me)}
@@ -665,7 +673,10 @@
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
       return;
     }
-    if (g.phase === 'playing' && g.round > pg.round && g.round % 4 === 0) FX.gust();
+    if (g.round > pg.round && g.windRound === g.round && document.getElementById('wind').checked) {
+      FX.bigText('🍃 VENTANIA!', 'wind');
+      FX.gust(pg.middle);
+    }
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
     if (g.phase === 'resolving' && g.lastOutcome?.cartada) {
