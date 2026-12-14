@@ -30,8 +30,12 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   const bad = await call(b, 'join', { name: 'Beto', code: created.code, password: 'errada' });
   assert.strictEqual(bad.ok, false);
   assert.match(bad.error, /Senha/);
+  const duelView = nextRoom(b);
   const joinedB = await call(b,'join',{name:'Beto',code:created.code,password:'segredo'});
   assert.ok(joinedB.ok);
+  const preview = (await duelView).dealPreview;
+  assert.deepStrictEqual(preview.duel,{maxNumber:10,instantNumber:5,linkTarget:5});
+  assert.equal(preview.middle,10);
   assert.ok((await call(c, 'join', { name: 'Caio', code: created.code.toLowerCase(), password: 'segredo' })).ok);
   // só anfitrião muda regra
   assert.strictEqual((await call(b, 'rules', { mode: 'spicy' })).ok, false);
@@ -41,6 +45,8 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   const view = await new Promise((r) => { b.once('room', r); call(a, 'chat', 'segunda'); });
   assert.strictEqual(view.chat.at(-2).text, 'oi gente');
   assert.strictEqual(view.rules.mode, 'spicy');
+  assert.equal(view.dealPreview.duel,null);
+  assert.equal(view.rules.instantNumber,7);
   assert.equal((await call(b,'seat',{action:'up',playerId:joinedB.playerId})).ok,false);
   assert.equal((await call(b,'start')).ok,false);
   assert.equal((await call(b,'setPassword','alterada')).ok,false);

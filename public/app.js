@@ -188,11 +188,13 @@
   function howToHTML() {
     return `<div class="panel how">
       <h2>Como jogar</h2>
-      <p>O baralho tem cartas de 1 a 12, três de cada. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
+      <p>No 1x1, são 30 cartas de 1 a 10, com 10 para cada jogador e 10 no centro. Com 3 a 6 jogadores, são 36 cartas de 1 a 12. Há três de cada número nas regras padrão. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
       <p><b>Na sua vez</b>, revele cartas uma de cada vez. Cada revelação pode ser:</p>
       <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
       <p>Continue enquanto as cartas forem iguais. Se aparecerem três iguais, você ganha a <b>trinca</b>. Se aparecer um número diferente, a vez acaba e as cartas voltam para o lugar. Lembre-se do que foi revelado!</p>
-      <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas (soma ou diferença 7, ex.: 2 e 5, 2 e 9). Em ambos, a <b>trinca de 7</b> vence na hora.</p>
+      <p><b>Simples:</b> vence quem juntar 3 trincas. <b>Picante:</b> vence quem juntar 2 trincas ligadas pela soma ou diferença.</p>
+      <p><b>1x1</b> — A trinca de 5 vence na hora. No Picante, a soma ou diferença deve ser 5 (ex.: 2 e 3 ou 2 e 7).</p>
+      <p><b>Com 3 a 6 jogadores</b> — A trinca de 7 vence na hora. No Picante, a soma ou diferença deve ser 7 (ex.: 2 e 5 ou 2 e 9).</p>
       <p><b>Cartada opcional</b> — Durante a vez de outra pessoa, escolha as cartas do centro ou das pontas e confirme. A primeira confirmação válida recebida pelo servidor vale na transição. Uma tentativa por pessoa. Se acertar, a trinca é sua. Se errar, perde a próxima vez. Uma escolha que não seja executada preserva a ficha.</p>
       <p><b>Times</b> (4 ou 6): parceiros ficam frente a frente, dividem as trincas e trocam uma carta em segredo no início (e de novo quando o time adversário pontua).</p>
       <p><b>Casual friendly</b> (opcional): as cartas reveladas da mão de alguém continuam viradas para cima depois da vez; as do centro voltam a ficar escondidas.</p>
@@ -324,15 +326,16 @@
           ${dp.ok && n >= 2 ? `<span class="muted">Distribuição: ${dp.hand} cartas por jogador, ${dp.middle} no centro.</span>` : ''}
         </div>
       </section>`);
-    setHTML(document.getElementById('lobbyRules'), rulesFormHTML(r.rules, isHost));
+    setHTML(document.getElementById('lobbyRules'), rulesFormHTML({ ...r.rules, ...dp.duel }, isHost, dp.duel));
   }
 
-  function rulesFormHTML(R, editable) {
+  function rulesFormHTML(R, editable, duel) {
     const dis = editable ? '' : 'disabled';
     const num = (key, label, min, max, hint = '') => `<label class="rule">${label}<input type="number" data-rule="${key}" min="${min}" max="${max}" value="${R[key]}" ${dis}>${hint ? `<small>${hint}</small>` : ''}</label>`;
     const chk = (key, label, hint = '') => `<label class="rule chk"><input type="checkbox" data-rule="${key}" ${R[key] ? 'checked' : ''} ${dis}><span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
     return `<section class="panel rules">
       <div class="row-between"><h2>Regras da sala</h2>${editable ? '<button class="btn sm ghost" data-act="resetRules">Regras oficiais</button>' : '<span class="muted">Só o anfitrião altera</span>'}</div>
+      ${duel ? `<p><b>1x1</b> · Cartas de 1 a ${R.maxNumber}. No Picante, a soma ou diferença deve ser ${R.linkTarget}.</p>` : ''}
       <div class="mode-pick">
         <button class="mode ${R.mode === 'simple' ? 'on' : ''}" data-mode="simple" ${dis}><b>Simples</b><small>Junte ${R.triosToWin} trincas</small></button>
         <button class="mode ${R.mode === 'spicy' ? 'on' : ''}" data-mode="spicy" ${dis}><b>🌶 Picante</b><small>${R.linkedToWin} trincas ligadas</small></button>
@@ -341,17 +344,17 @@
         ${chk('teams', 'Modo times (4 ou 6 jogadores)', 'Parceiros dividem trincas e trocam 1 carta em segredo')}
         ${R.teams ? chk('swapOnScore', 'Nova troca quando o adversário pontua') : ''}
         ${chk('instantWin', `Trinca de ${R.instantNumber} vence na hora`)}
-        ${R.instantWin ? num('instantNumber', 'Número da vitória instantânea', 1, R.maxNumber) : ''}
+        ${R.instantWin && !duel ? num('instantNumber', 'Número da vitória instantânea', 1, R.maxNumber) : ''}
         ${R.mode === 'simple' ? num('triosToWin', 'Trincas para vencer', 1, 10) : num('linkedToWin', 'Trincas ligadas para vencer', 2, 4)}
-        ${R.mode === 'spicy' ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
+        ${R.mode === 'spicy' && !duel ? num('linkTarget', 'Ligação: soma ou diferença igual a', 1, 40, 'Oficial: 7') : ''}
         ${chk('casual', 'Casual friendly', 'Cartas reveladas das mãos ficam viradas para cima (as do centro não)')}
         ${chk('cartada', 'Cartada', 'Uma vez por partida, tente uma trinca fora da sua vez. Se errar, perde a próxima vez.')}
         ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
       </div>
-      <details ${R.maxNumber !== 12 || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
+      <details ${(!duel && R.maxNumber !== 12) || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
         <div class="rules-grid">
-          ${num('maxNumber', 'Cartas de 1 até', 4, 20, 'Oficial: 12')}
+          ${duel ? '' : num('maxNumber', 'Cartas de 1 até', 4, 20, 'Oficial: 12')}
           ${num('copies', 'Cartas iguais para formar o grupo', 2, 4, 'Oficial: 3 (trinca)')}
           ${num('handSize', 'Cartas por mão', 0, 30, '0 = automático')}
           ${num('middleSize', 'Cartas no centro', 0, 60, '0 = automático')}

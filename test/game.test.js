@@ -80,7 +80,7 @@ test('trinca de 7 vence na hora (cartas todas no centro)', () => {
 });
 
 test('modo simples: 3 trincas vencem', () => {
-  const g = new Game(P(2), { handSize: 1, middleSize: 34, instantWin: false });
+  const g = new Game(P(2), { handSize: 1, middleSize: 28, instantWin: false });
   const first = g.current();
   for (const v of [1, 2, 3]) {
     // faz o mesmo jogador jogar sempre
@@ -103,10 +103,10 @@ test('modo simples: 3 trincas vencem', () => {
 });
 
 test('modo picante: duas trincas ligadas', () => {
-  const g = new Game(P(2), { mode: 'spicy', handSize: 1, middleSize: 34, instantWin: false });
+  const g = new Game(P(2), { mode: 'spicy', handSize: 1, middleSize: 28, instantWin: false });
   const me = g.current();
   const ok = (v) => !g.players.some((p) => p.hand.some((c) => c.v === v));
-  const pairs = [[1, 6], [2, 5], [3, 4], [1, 8], [2, 9], [3, 10], [4, 11], [5, 12]].filter(([a, b]) => ok(a) && ok(b));
+  const pairs = [[1, 4], [2, 3], [1, 6], [2, 7], [3, 8], [4, 9], [5, 10]].filter(([a, b]) => ok(a) && ok(b));
   const [a, b] = pairs[0];
   g.turn = g.players.indexOf(me); findTrio(g, a); g.resolve();
   assert.strictEqual(g.phase, 'playing');
@@ -221,4 +221,38 @@ test('a visão do jogo não expõe histórico de cartas reveladas', () => {
   const v = g.viewFor('p0');
   assert.strictEqual(v.log, undefined);
   assert.ok(!JSON.stringify(v).includes('revelou'));
+});
+
+test('1x1 usa 30 cartas, sem alterar as regras das demais mesas', () => {
+  const base = sanitizeRules({});
+  assert.deepStrictEqual(computeDeal(base, 2), { hand:10, middle:10 });
+  const g = new Game(P(2),base);
+  const cards = [...g.middle, ...g.players.flatMap(p => p.hand)];
+  assert.deepStrictEqual(g.players.map(p => p.hand.length),[10,10]);
+  assert.strictEqual(g.middle.length,10);
+  assert.strictEqual(cards.length,30);
+  for (let n=1;n<=10;n++) assert.strictEqual(cards.filter(c => c.v === n).length,3);
+  assert.strictEqual(g.viewFor('p0').rules.maxNumber,10);
+  assert.strictEqual(g.checkWin(0,7),null);
+  assert.strictEqual(new Game(P(3),base).rules.instantNumber,7);
+  assert.strictEqual(base.maxNumber,12);
+});
+
+test('1x1 usa 5 no Simples, no Picante e nas ligações', () => {
+  for (const mode of ['simple','spicy']) {
+    const g = new Game(P(2),{mode,handSize:1},()=>0.999);
+    assert.strictEqual(g.rules.linkTarget,5);
+    assert.ok(findTrio(g,5));
+    g.resolve();
+    assert.strictEqual(g.phase,'over');
+    assert.match(g.winner.reason,/trinca de 5/);
+  }
+  const g = new Game(P(2),{instantWin:false,mode:'spicy'});
+  assert.strictEqual(g.checkWin(0,5),null);
+  g.trios[0] = [2,5];
+  assert.strictEqual(g.checkWin(0,5),null);
+  for (const v of [3,7]) {
+    g.trios[0] = [2,v];
+    assert.ok(g.checkWin(0,v));
+  }
 });
