@@ -217,11 +217,13 @@
         <div class="logo-sm">Trio<span>Web</span></div>
         <div class="roominfo"><span>Sala <b id="roomCode"></b></span>
           <button class="btn sm ghost" id="copyLink" title="Copiar convite">🔗 Convidar</button></div>
-        <div class="top-actions">${preferences()}<button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
+        <button id="chatToggle" class="mobile-only btn sm ghost" aria-controls="chatSide" aria-expanded="false">Chat</button>
+        <button id="menuToggle" class="mobile-only btn sm ghost" aria-controls="options" aria-expanded="false" aria-label="Menu da sala">☰</button>
+        <div class="top-actions" id="options">${preferences()}<button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
       </header>
       <div class="room-body">
         <main id="main"></main>
-        <aside class="side">
+        <aside class="side" id="chatSide">
           <div class="tabs"><div class="tab active">💬 Chat</div></div>
           <div id="chatList" class="chat-list"></div>
           <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="300" placeholder="Mensagem..." autocomplete="off"><button class="btn sm primary">Enviar</button></form>
@@ -229,6 +231,29 @@
       </div>
       <div id="modal"></div>
     </div>`;
+    const roomEl = $app.querySelector('.room');
+    // O diálogo permanece acessível quando o menu móvel se fecha.
+    roomEl.append(document.getElementById('prefs'));
+    const chatToggle = document.getElementById('chatToggle');
+    const menuToggle = document.getElementById('menuToggle');
+    function showPanel(panel) {
+      roomEl.dataset.panel = panel;
+      chatToggle.setAttribute('aria-expanded', String(panel === 'chat'));
+      menuToggle.setAttribute('aria-expanded', String(panel === 'menu'));
+      chatToggle.textContent = panel === 'chat' ? 'Fechar' : 'Chat';
+      if (panel === 'chat') {
+        const list = document.getElementById('chatList');
+        list.scrollTop = list.scrollHeight;
+      }
+    }
+    chatToggle.onclick = () => showPanel(roomEl.dataset.panel === 'chat' ? '' : 'chat');
+    menuToggle.onclick = () => showPanel(roomEl.dataset.panel === 'menu' ? '' : 'menu');
+    roomEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && roomEl.dataset.panel && !e.target.closest('dialog')) showPanel('');
+    });
+    roomEl.addEventListener('click', e => {
+      if (roomEl.dataset.panel === 'menu' && !e.target.closest('#menuToggle,dialog')) showPanel('');
+    });
     document.getElementById('chatForm').onsubmit = async (e) => {
       e.preventDefault();
       const inp = document.getElementById('chatInput');
@@ -475,7 +500,7 @@
         : `<div class="banner miss">❌ Números diferentes! As cartas voltam… memorize!</div>`;
     } else {
       banner = myTurn
-        ? `<div class="banner turn">👉 Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Revele uma carta do centro ou a menor/maior de alguém.'}</div>`
+        ? `<div class="banner turn">Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Escolha o centro ou uma ponta.'}</div>`
         : `<div class="banner">Vez de <b>${esc(cur.name)}</b>${g.revealed.length ? ` (procurando ${g.revealed[0].v})` : ''}</div>`;
     }
     const timer = r.turnDeadline && g.phase === 'playing' ? `<span class="timer" data-deadline="${r.turnDeadline}"></span>` : '';
@@ -503,7 +528,7 @@
         return cardHTML(c.v, { cid: c.id, cls, action, rules: R, small: !mine, title: action.startsWith('mark:') ? 'Cartada, ' + p.name + (c === available[0] ? ', menor' : ', maior') : action.startsWith('low') ? 'Revelar a menor' : action.startsWith('high') ? 'Revelar a maior' : '' });
       }).join('');
       const btns = canAct && p.lowIdx >= 0 && !swapMode ? `<div class="hand-btns"><button class="btn sm" data-act="low:${p.id}">⬇ Menor</button><button class="btn sm" data-act="high:${p.id}">⬆ Maior</button></div>` : '';
-      return `<div class="hand ${mine ? 'mine' : ''}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
+      return `<div class="hand ${mine ? 'mine' : ''}" style="--cards:${Math.max(1,p.hand.length)}">${cards || '<span class="muted">sem cartas</span>'}</div>${btns}`;
     };
 
     const initial = (n) => esc((n || '?').trim().charAt(0).toUpperCase());
@@ -524,7 +549,7 @@
 
     const middleAction = c => canMark && !marked(c.id) ? 'mark:' + c.id : '';
     const middleHTML = g.middle.length
-      ? `<div class="middle">${g.middle.map((c, i) => c === null
+      ? `<div class="middle" style="--cols:${Math.min(5,Math.ceil(g.middle.length / (g.middle.length > 5 ? 2 : 1)))};--total:${g.middle.length}">${g.middle.map((c, i) => c === null
         ? '<div class="card empty"></div>'
         : cardHTML(c.v, { cid: c.id, cls: `${c.up ? 'up' : ''} ${marked(c.id) ? 'marked' : (myTurn && !c.up || middleAction(c)) ? 'pick' : ''}`, title: `Carta do centro ${i + 1}`, action: myTurn && !c.up ? `mid:${i}` : middleAction(c), rules: R })).join('')}</div>`
       : '';
@@ -536,11 +561,12 @@
     const goal = R.mode === 'simple' ? `${R.triosToWin} trincas` : `${R.linkedToWin} trincas ligadas (soma/dif. ${R.linkTarget})`;
 
     setHTML(document.getElementById('game'), `
-      <div class="game">
+      <div class="game" data-phase="${g.phase}">
         <div class="game-top">${banner}${timer}</div>
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
         ${bidBar(g, me)}
+        <div class="table-scroll">
         <div class="board">
           <div class="felt" data-count="${others.length}">
             <div class="ring">${others.map((p, i) => seatHTML(p, i, others.length)).join('')}</div>
@@ -551,8 +577,9 @@
           </div>
         </div>
         ${teamsBoard}
+        </div>
         ${me ? `<div class="seat me ${me.id === g.turn ? 'active' : ''}">
-          <div class="seat-head"><span class="avatar me${R.teams ? ` t${me.team}` : ''}">${initial(me.name)}</span><span class="who"><b>Sua mão</b><span class="muted">${R.teams ? `Time ${me.team + 1} · ` : ''}${R.allowOwnHand ? 'só você vê estas cartas; pode revelar a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></span></div>
+          <div class="seat-head"><span class="avatar me${R.teams ? ` t${me.team}` : ''}">${initial(me.name)}</span><span class="who"><b>Sua mão</b><span class="muted">${R.teams ? `Time ${me.team + 1} · ` : ''}<span class="hand-help">${R.allowOwnHand ? 'só você vê estas cartas; pode revelar a menor ou a maior' : 'nesta sala não pode revelar a própria mão'}</span></span></span></div>
           ${handHTML(me, true)}
           ${!R.teams ? triosHTML(me.team) : ''}
         </div>` : '<div class="panel muted">Você está assistindo.</div>'}
