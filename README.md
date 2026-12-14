@@ -22,10 +22,11 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 
 ## Regras (padrão)
 
-- 36 cartas de 1 a 12, três de cada. Mãos ordenadas da menor para a maior; o resto fica virado no centro.
+- **1x1** — 30 cartas de 1 a 10, três de cada. Cada jogador recebe 10 e outras 10 ficam no centro. O 5 substitui o 7 na vitória imediata e nas ligações do Picante. Espectadores não contam para o 1x1.
+- **3 a 6 jogadores** — 36 cartas de 1 a 12, três de cada. Mãos ordenadas da menor para a maior; o resto fica virado no centro.
 - Na sua vez, revele uma carta de cada vez: qualquer carta do centro, ou a menor/maior de qualquer mão (inclusive a sua).
 - Três iguais: você ganha a trinca. Número diferente: a vez acaba e tudo volta ao lugar.
-- Simples: 3 trincas vencem. Picante: 2 trincas ligadas (soma ou diferença 7). A trinca de 7 vence na hora.
+- Simples: 3 trincas vencem. Picante: 2 trincas ligadas (soma ou diferença 5 no 1x1 e 7 nas demais partidas). A trinca desse número vence na hora.
 - Times (4 ou 6): parceiros frente a frente, trincas compartilhadas, troca secreta de 1 carta no início e quando o adversário pontua.
 
 ## CI/CD

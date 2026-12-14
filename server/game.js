@@ -23,7 +23,7 @@ const DEFAULT_RULES = {
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
 
-const OFFICIAL = { 2: [10, 16], 3: [9, 9], 4: [7, 8], 5: [6, 6], 6: [5, 6] };
+const OFFICIAL = { 3: [9, 9], 4: [7, 8], 5: [6, 6], 6: [5, 6] };
 const OFFICIAL_TEAMS = { 4: [9, 0], 6: [6, 0] };
 
 function clampInt(v, min, max, def) {
@@ -64,8 +64,15 @@ function linksOf(n, rules) {
   return out;
 }
 
+function duelRules(rules, nPlayers) {
+  return nPlayers === 2 && !rules.teams
+    ? { maxNumber: 10, instantNumber: 5, linkTarget: 5 }
+    : null;
+}
+
 // Devolve { hand, middle } ou lança Error com mensagem amigável.
-function computeDeal(rules, nPlayers) {
+function computeDeal(input, nPlayers) {
+  const rules = { ...input, ...duelRules(input, nPlayers) };
   const total = rules.maxNumber * rules.copies;
   let hand = rules.handSize;
   let middle = rules.middleSize;
@@ -103,8 +110,9 @@ function sortHand(hand) {
 class Game {
   // players: [{id, name}] na ordem dos assentos
   constructor(players, rulesInput, rng = secureRandom) {
-    this.rules = sanitizeRules(rulesInput);
     const n = players.length;
+    const base = sanitizeRules(rulesInput);
+    this.rules = { ...base, ...duelRules(base, n) };
     if (n < 2 || n > 6) throw new Error('O jogo aceita de 2 a 6 jogadores.');
     if (this.rules.teams && n !== 4 && n !== 6) throw new Error('O modo times precisa de 4 ou 6 jogadores.');
     const { hand, middle } = computeDeal(this.rules, n);
@@ -447,4 +455,4 @@ class Game {
   }
 }
 
-module.exports = { Game, DEFAULT_RULES, sanitizeRules, computeDeal, isLinked, linksOf };
+module.exports = { duelRules, Game, DEFAULT_RULES, sanitizeRules, computeDeal, isLinked, linksOf };

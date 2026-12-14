@@ -4,7 +4,7 @@ const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
-const { Game, DEFAULT_RULES, sanitizeRules, computeDeal } = require('./game');
+const { Game, DEFAULT_RULES, sanitizeRules, computeDeal, duelRules } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const REVEAL_PAUSE_MS = Number(process.env.REVEAL_PAUSE_MS || 2200);
@@ -73,11 +73,12 @@ function lobbyView(room, viewerId) {
 
 function dealPreview(room) {
   const n = room.members.filter((m) => !m.spectator).length;
+  const duel = duelRules(room.rules, n);
   try {
     const d = computeDeal(room.rules, Math.max(2, n));
-    return { ok: true, ...d, players: n };
+    return { ok: true, ...d, players: n, duel };
   } catch (e) {
-    return { ok: false, error: e.message, players: n };
+    return { ok: false, error: e.message, players: n, duel };
   }
 }
 
