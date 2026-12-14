@@ -83,6 +83,8 @@
         <label>Volume do jazz<input id="mix" type="range" min="0" max="100" value="${FX.mix}"></label>
         <label><input type="checkbox" id="contrast"> Alto contraste e números maiores</label>
         <label><input type="checkbox" id="still"> Reduzir movimento</label>
+        <label><input type="checkbox" id="wind" aria-describedby="windHint"> Ventania na mesa</label>
+        <p class="muted" id="windHint">A cada 4 trocas de turno, com som e animação. Pausada se a redução de movimento estiver ativa.</p>
         <button class="btn primary">Concluir</button>
       </form></dialog>`;
   }
@@ -96,6 +98,9 @@
       FX.setJazz(e.target.checked);
     };
     get('mix').oninput = e => FX.setMix(+e.target.value);
+    const wind = get('wind');
+    wind.checked = localStorage.getItem('trioweb.wind') !== '0';
+    wind.onchange = () => localStorage.setItem('trioweb.wind', Number(wind.checked));
     for (const key of ['contrast','still']) {
       const input = get(key);
       input.checked = localStorage.getItem('trioweb.' + key) === '1';
@@ -665,7 +670,8 @@
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
       return;
     }
-    if (g.phase === 'playing' && g.round > pg.round && g.round % 4 === 0) FX.gust();
+    if (g.phase === 'playing' && g.round > pg.round && g.round % 4 === 0 &&
+        document.getElementById('wind').checked) FX.gust();
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
     if (g.phase === 'resolving' && g.lastOutcome?.cartada) {
