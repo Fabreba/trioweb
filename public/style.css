@@ -311,6 +311,12 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
   animation: bigpop 1.6s cubic-bezier(.2,1.5,.4,1) both;
 }
 .big-pop.trio { color: #ffe1a6; }
+.big-pop.wind {
+  top: 27%;
+  font-size: clamp(1.5rem, 8vw, 4.5rem);
+  color: #ddfff6;
+  text-shadow: 0 3px 4px #042423, 0 0 24px #41d1a6;
+}
 .big-pop.win { color: #b8ffe9; text-shadow: 0 4px 0 #0005, 0 0 40px #41d1a6; }
 @keyframes bigpop { 0% { transform: translate(-50%, -50%) scale(.3) rotate(-8deg); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.1) rotate(2deg); opacity: 1; } 70% { transform: translate(-50%, -55%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -75%) scale(.95); opacity: 0; } }
 .timer.low { animation: tick 1s ease-in-out infinite; }

@@ -593,7 +593,7 @@
     setHTML(document.getElementById('game'), `
       <div class="game" data-phase="${g.phase}">
         <div class="game-top">${banner}${timer}</div>
-        ${moved ? '<div class="muted" role="status">🍃 Ventania! As cartas do centro mudaram de lugar.</div>' : ''}
+        ${moved ? '<div class="muted" role="status">🍃 Ventania: centro embaralhado.</div>' : ''}
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
         ${bidBar(g, me)}
@@ -673,8 +673,10 @@
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
       return;
     }
-    if (g.round > pg.round && g.windRound === g.round && document.getElementById('wind').checked)
+    if (g.round > pg.round && g.windRound === g.round && document.getElementById('wind').checked) {
+      FX.bigText('🍃 VENTANIA!', 'wind');
       FX.gust(pg.middle);
+    }
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
     if (g.phase === 'resolving' && g.lastOutcome?.cartada) {
