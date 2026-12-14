@@ -380,6 +380,7 @@ class Game {
     this.phase = 'over';
     this.winner = {
       team: winners[0],
+      draw: winners.length > 1,
       reason: winners.length > 1 ? 'empate em número de trincas' : 'mais trincas quando as cartas acabaram',
       playerIds: this.players.filter((p) => winners.includes(p.team)).map((p) => p.id),
     };

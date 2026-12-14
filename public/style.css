@@ -478,6 +478,21 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
 #prefsBtn { width: auto; box-shadow: none; margin: 0; background: transparent; color: inherit; font-size: .86rem; padding: 6px; }
 #prefs { background: #103e40; color: #fff5dc; border: 1px solid #eac37f; border-radius: 18px; padding: 24px; max-width: min(94vw,390px); }
 #prefs::backdrop { background: #001517b3; }
+#ranking { width: min(94vw,460px); background: var(--bg2); color: var(--text); border: 1px solid var(--accent); border-radius: 18px; padding: clamp(12px,4vw,22px); }
+#ranking::backdrop { background: #001517bb; }
+#ranking form { float: right; }
+#ranking h2 { color: var(--accent); font-size: 1.15rem; margin: 4px 0 20px; }
+#ranking table { clear: both; border-collapse: collapse; width: 100%; text-align: center; font-size: clamp(.77rem,3.5vw,.94rem); font-variant-numeric: tabular-nums; }
+#ranking th:first-child { text-align: left; overflow-wrap: anywhere; }
+#ranking th, #ranking td { padding: 12px 4px; border-bottom: 1px solid var(--line); }
+#ranking thead, #ranking p { color: var(--muted); font-size: .77rem; }
+#ranking p { margin: 16px 0 0; }
+#ranking .self { background: var(--panel); color: var(--primary); }
+#ranking tbody th span, #ranking tbody td:first-of-type { color: var(--accent); font-weight: bold; }
+.breeze { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; z-index: 4; }
+.breeze i { position: absolute; left: 0; width: 15px; height: 8px; opacity: 0; background: linear-gradient(155deg,#fec867 48%,#c77a2e 50%); border-radius: 100% 0; }
+.breeze i:nth-child(even) { background: linear-gradient(155deg,#b8ed99 48%,#5ba55b 50%); }
+.breeze i:nth-child(3n+1) { width: 64px; height: 2px; background: linear-gradient(90deg,transparent,#fff9cc99); }
 #prefs label { display: flex; align-items: center; gap: .6rem; color: inherit; margin: 18px 0; font-size: 1rem; }
 #prefs input { width: 20px; height: 20px; flex-shrink: 0; margin: 0; accent-color: #ffbc45; }
 #prefs input[type=range] { width: 48%; }
@@ -542,6 +557,7 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
   #menuToggle { min-width: 36px; font-size: 1rem; }
   .top-actions, .side { display: none; }
   .room[data-panel=menu] .top-actions {
+    max-width: calc(100vw - 10px);
     display: flex; position: absolute; top: 100%; right: 5px; padding: 10px;
     border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); box-shadow: 0 10px 24px #0007;
   }

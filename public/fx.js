@@ -179,7 +179,15 @@
       cx.translate(p.x, p.y);
       cx.rotate(p.rot);
       cx.fillStyle = p.color;
-      if (p.shape === 'star') {
+      if (p.shape === 'spark') {
+        cx.rotate(Math.atan2(p.vy,p.vx));
+        const length = Math.hypot(p.vx,p.vy)*3 + 2;
+        cx.fillRect(-length,-1,length,2);
+        cx.fillStyle = '#fffbea';
+        cx.beginPath();
+        cx.arc(0,0,1.8,0,Math.PI*2);
+        cx.fill();
+      } else if (p.shape === 'star') {
         cx.beginPath();
         for (let i = 0; i < 10; i++) {
           const r = i % 2 ? p.size * 0.45 : p.size;
@@ -229,6 +237,56 @@
     };
     tick();
   }
+  function fireworks() {
+    const banner = document.querySelector('.banner.win');
+    if (!banner || reduce() || document.hidden) return;
+    const radius = Math.min(innerWidth * .22, innerHeight * .19, 155);
+    [[.22,.32,0],[.76,.24,2],[.55,.48,4],[.25,.21,1],[.78,.42,3]].forEach(([x,y,k],i) => {
+      setTimeout(() => {
+        if (!banner.isConnected || reduce() || document.hidden) return;
+        const sparks = [];
+        for (let j=0;j<48;j++) {
+          const angle = Math.PI * 2 * j / 48;
+          const speed = radius / 22 * (j%2 ? 1 : .58) * (.92 + Math.random()*.16);
+          sparks.push({x:x*innerWidth,y:y*innerHeight,vx:Math.cos(angle)*speed,
+            vy:Math.sin(angle)*speed-.9,g:.065,drag:.965,life:46+Math.random()*16,
+            rot:0,vr:0,color:j%2 ? COLORS[k] : '#fff1b8',shape:'spark'});
+        }
+        spawn(sparks);
+        noise(0,.5,{gain:.09,from:650,to:110});
+      }, 180+i*395);
+    });
+  }
+
+  function gust() {
+    const felt = document.querySelector('.felt');
+    if (!felt || reduce() || document.hidden || !felt.animate) return;
+    const bounds = felt.getBoundingClientRect();
+    noise(0,1.15,{gain:.10,from:380,to:1450});
+    noise(.32,1.05,{gain:.08,from:1350,to:320});
+    for (const card of felt.querySelectorAll('.middle .card:not(.empty)')) {
+      const offset = (card.getBoundingClientRect().left-bounds.left)/bounds.width;
+      card.animate([{translate:'0 0',rotate:'0deg'},{translate:'3px -4px',rotate:'4deg'},
+        {translate:'-1px 1px',rotate:'-1deg'},{translate:'0 0',rotate:'0deg'}],
+        {duration:450,delay:offset*680,easing:'ease-in-out'});
+    }
+    const layer = document.createElement('div');
+    layer.className = 'breeze';
+    layer.setAttribute('aria-hidden','true');
+    felt.append(layer);
+    for (let i=0;i<12;i++) {
+      const leaf = document.createElement('i');
+      leaf.style.top = (18+Math.random()*64)+'%';
+      layer.append(leaf);
+      leaf.animate([0,.25,.5,.75,1].map(t => ({
+        transform:'translate('+((bounds.width+90)*t-70)+'px,'+
+          (Math.sin(t*6+i)*19)+'px) rotate('+(i%3 ? t*370 : 0)+'deg)',
+        opacity: t===0 || t===1 ? 0 : .8
+      })),{duration:780+Math.random()*220,delay:i*31});
+    }
+    setTimeout(() => layer.remove(),1450);
+  }
+
   function centerOf(el) {
     if (!el) return { x: innerWidth / 2, y: innerHeight / 2 };
     const r = el.getBoundingClientRect();
@@ -364,7 +422,7 @@
   document.addEventListener('pointerout', e => { if (!e.relatedTarget) release(); });
 
   window.FX = {
-    showBid, closeBid, reduce,
+    showBid, closeBid, reduce, fireworks, gust,
     get jazz() { return jazz; },
     get mix() { return mix; },
     setJazz(on) { jazz = on; localStorage.setItem('trioweb.jazz', Number(on)); ac(); updateMusic(); },

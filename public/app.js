@@ -229,9 +229,24 @@
           <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="300" placeholder="Mensagem..." autocomplete="off"><button class="btn sm primary">Enviar</button></form>
         </aside>
       </div>
+      <dialog id="ranking" aria-labelledby="rankTitle">
+        <form method="dialog"><button class="btn sm ghost">Fechar</button></form>
+        <h2 id="rankTitle">Ranking da sala</h2>
+        <table><thead><tr><th>Jogador</th><th>Vitórias</th><th>Empates</th><th>Jogos</th></tr></thead>
+          <tbody id="rankRows"></tbody></table>
+        <p class="muted">Cada integrante da dupla recebe uma vitória. O placar vale enquanto você permanecer na sala.</p>
+      </dialog>
       <div id="modal"></div>
     </div>`;
     const roomEl = $app.querySelector('.room');
+    const rankButton = document.createElement('button');
+    rankButton.className = 'btn sm ghost';
+    rankButton.textContent = '🏆 Ranking';
+    rankButton.dataset.ranking = '';
+    document.getElementById('options').prepend(rankButton);
+    roomEl.addEventListener('click', e => {
+      if (e.target.closest('[data-ranking]')) document.getElementById('ranking').showModal();
+    });
     // O diálogo permanece acessível quando o menu móvel se fecha.
     roomEl.append(document.getElementById('prefs'));
     const chatToggle = document.getElementById('chatToggle');
@@ -300,6 +315,12 @@
   function renderRoom() {
     const r = S.room;
     document.getElementById('roomCode').textContent = r.code;
+    let position = 0;
+    setHTML(document.getElementById('rankRows'), (r.ranking || []).map((p,i,list) => {
+      const prev = list[i-1];
+      if (!prev || prev.wins !== p.wins || prev.draws !== p.draws) position = i+1;
+      return `<tr class="${p.id === r.you ? 'self' : ''}"><th scope="row"><span>${p.games ? position+'º' : '–'}</span> ${esc(p.name)}${p.id === r.you ? ' (você)' : ''}</th><td>${p.wins}</td><td>${p.draws}</td><td>${p.games}</td></tr>`;
+    }).join(''));
     // chat
     const chatEl = document.getElementById('chatList');
     const atBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
@@ -485,7 +506,9 @@
     let banner;
     if (g.phase === 'over') {
       const won = g.winner.playerIds.includes(r.you);
-      banner = `<div class="banner win">🏆 ${esc(g.winner.playerIds.map((id) => names[id]).join(' e '))} ${g.winner.playerIds.length > 1 ? 'venceram' : 'venceu'}! <small>(${esc(g.winner.reason)})</small>${won ? ' 🎉' : ''}
+      const result = g.winner.draw ? 'empataram' : g.winner.playerIds.length > 1 ? 'venceram' : 'venceu';
+      banner = `<div class="banner win">${g.winner.draw ? '🤝' : '🏆'} ${esc(g.winner.playerIds.map((id) => names[id]).join(' e '))} ${result}! <small>(${esc(g.winner.reason)})</small>${won && !g.winner.draw ? ' 🎉' : ''}
+        <button class="btn sm ghost" data-ranking>Ranking</button>
         ${isHost ? '<button class="btn accent" data-act="start">Jogar de novo</button><button class="btn ghost" data-act="stop">Voltar à sala</button>' : ''}</div>`;
     } else if (g.phase === 'swap') {
       const waiting = g.swap.waiting.map((id) => names[id]).join(', ');
@@ -642,6 +665,7 @@
       if (g.turn === room.you && g.phase === 'playing') setTimeout(() => sfx.yourTurn(), 900);
       return;
     }
+    if (g.phase === 'playing' && g.round > pg.round && g.round % 4 === 0) FX.gust();
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
     if (g.phase === 'resolving' && g.lastOutcome?.cartada) {
@@ -699,10 +723,11 @@
     if (pg.phase === 'swap' && g.phase !== 'swap') sfx.swap();
     // fim de jogo
     if (g.phase === 'over' && pg.phase !== 'over') {
+      if (g.winner.draw) return FX.bigText('EMPATE!');
       const won = g.winner.playerIds.includes(room.you);
       const spectator = !g.players.some((p) => p.id === room.you);
       setTimeout(() => (won || spectator ? sfx.win() : sfx.lose()), 250);
-      FX.confetti(won ? 3500 : 1800);
+      FX.fireworks();
       FX.bigText(won ? 'VOCÊ VENCEU!' : 'FIM DE JOGO', won ? 'win' : '');
       addAnim($('.banner.win'), 'bounce-in');
       return;

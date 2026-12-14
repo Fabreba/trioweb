@@ -12,6 +12,7 @@ const ROOM_IDLE_MS = 1000 * 60 * 60 * 3; // sala vazia/inativa some depois de 3h
 
 const { Quota, source, valid, hashPassword, originAllowed, headers } = require('./security');
 const { observe } = require('./metrics');
+const { recordResult, ranking } = require('./ranking');
 const quota = new Quota();
 const connections = new Map();
 const MAX_ROOMS = 150;
@@ -60,6 +61,7 @@ function lobbyView(room, viewerId) {
     code: room.code,
     hostId: room.hostId,
     you: viewerId,
+    ranking: ranking(room),
     hasPassword: !!room.pwHash,
     rules: room.rules,
     players: room.members.filter((m) => !m.spectator).map((m) => ({ id: m.id, name: m.name, online: m.online })),
@@ -145,7 +147,9 @@ function schedule(room, presence = false) {
 
 function onGameOver(room) {
   const g = room.game;
-  sysMsg(room, `🏆 ${g.winnerNames()} venceu! (${g.winner.reason})`);
+  recordResult(room);
+  sysMsg(room, g.winner.draw ? `Empate entre ${g.winnerNames()}.` :
+    `🏆 ${g.winnerNames()} ${g.winner.playerIds.length > 1 ? 'venceram' : 'venceu'}! (${g.winner.reason})`);
 }
 
 function getRoom(socket) {
