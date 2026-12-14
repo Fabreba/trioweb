@@ -527,3 +527,118 @@ details summary { cursor: pointer; color: var(--muted); margin: .5rem 0; }
 @media (prefers-reduced-motion:reduce) {
   .cinema .card::after { display:none; }
 }
+
+/* No celular, só a mesa rola. A mão permanece ao alcance do polegar. */
+.mobile-only { display: none; }
+@media (max-width: 860px) {
+  .room { height: 100dvh; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .room-body { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); position: relative; }
+  .mobile-only { display: block; }
+  .room .topbar { flex: none; flex-wrap: nowrap; gap: 5px; padding: 4px 8px; z-index: 10; position: relative; }
+  .roominfo { flex: 1; justify-content: space-evenly; gap: 4px; font-size: .78rem; }
+  .roominfo b { letter-spacing: 1px; }
+  .room .logo-sm { font-size: 1.1rem; }
+  .topbar .btn.sm { padding: 5px 8px; min-height: 36px; }
+  #menuToggle { min-width: 36px; font-size: 1rem; }
+  .top-actions, .side { display: none; }
+  .room[data-panel=menu] .top-actions {
+    display: flex; position: absolute; top: 100%; right: 5px; padding: 10px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); box-shadow: 0 10px 24px #0007;
+  }
+  .room[data-panel=chat] .side { display: flex; position: absolute; inset: 0; height: auto; z-index: 8; }
+  .chat-form input { min-width: 0; }
+  #main { min-width: 0; min-height: 0; }
+  #main[data-mode=game] { padding: 5px 8px; overflow: hidden; }
+  #game, .game { height: 100%; }
+  .game { display: flex; flex-direction: column; gap: 5px; }
+  .game > * { flex: none; }
+  .game .table-scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; padding: 6px 2px; }
+  .game .board { margin: 0; }
+  .game .banner, .game .timer { padding: 6px 10px; gap: 4px; font-size: .88rem; overflow-wrap: anywhere; }
+  .game .goal { margin: 0; font-size: .72rem; line-height: 1.25; gap: 4px; }
+  .goal .btn { margin-left: auto; padding: 4px 6px; font-size: .72rem; }
+  .game > :is(.bidbar,.pill,.btn) { margin: 0; align-self: center; }
+  .game .bidbar { padding: 4px; gap: 4px; justify-content: center; }
+  .game .bidbar span { font-size: .73rem; }
+  .game .board .felt[data-count] { padding: 10px 8px; margin: 4px; border-radius: 22px; box-shadow: 0 0 0 4px var(--wood),inset 0 0 0 2px #e8c47788; }
+  .game .board .felt[data-count] .ring {
+    position: static; height: auto; display: grid; grid-template-columns: repeat(auto-fit,minmax(124px,1fr));
+    gap: 6px; margin-bottom: 8px;
+  }
+  .game .ring .seat.opp { position: static; translate: none; max-inline-size: none; inline-size: auto; padding: 5px; min-width: 0; }
+  .game .seat-head { margin-bottom: 4px; font-size: .84rem; }
+  .game .avatar { width: 24px; height: 24px; }
+  .game .seat.opp .hand { min-height: 0; }
+  .game .seat.opp .hand:has(+ .hand-btns):not(:has(.face)) { display: none; }
+  .game .seat.opp .hand:has(.face) { gap: 3px; padding: 0; }
+  .game .seat.opp .hand:has(.face) .card { margin: 0; }
+  .game .center { gap: 6px; min-height: 0; grid-template-columns: minmax(0,1fr); }
+  .game .center .label { font-size: .68rem; margin: 0; }
+  .game .center .middle {
+    --cw: clamp(39px, min(13cqi,8dvh), 55px);
+    display: grid; grid-template-columns: repeat(var(--cols),var(--cw)); gap: 7px;
+  }
+  .game .revealed-zone { margin-top: 0; padding: 4px; min-height: 0; --cw: 36px; --ch: 51px; }
+  .game .revealed-zone:has(.muted) { display: none; }
+  .game .seat.me { margin: 0; padding: 7px; border-radius: 14px; max-height: 35dvh; overflow: auto; }
+  .seat.me .hand-help { display: none; }
+  .seat.me .who { display: flex; gap: 6px; align-items: center; }
+  .game .seat.me .hand.mine {
+    --cw: clamp(36px,calc((100cqi - 14px) / min(var(--cards), 5) - 6px),56px);
+    --ch: calc(var(--cw)*1.42); gap: 6px; padding: 3px 0; min-height: 0;
+  }
+  .game .hand-btns .btn { min-height: 32px; flex: 1; }
+  .game .seat.me .trios { margin-top: 5px; }
+  .game .trios .card.sm { --cw: 24px; --ch: 32px; }
+  .game .teams-board { margin: 8px 0; }
+}
+@media (max-width: 860px) and (max-height: 730px) {
+  .game .seat.me .hand.mine { --cw: min(45px, 7.2dvh, 16cqi); }
+  .game .seat.me { max-height: 39dvh; padding: 5px 7px; }
+  .game .seat.me .seat-head { margin-bottom: 1px; }
+  .game .seat.me .hand-btns { margin-top: 3px; }
+}
+@media (max-width: 365px) {
+  .room .logo-sm { display: none; }
+}
+@media (max-height: 460px) and (max-width: 860px) {
+  .game .seat.me .hand.mine { --cw: 39px; }
+  .game .seat.me { max-height: 37dvh; }
+  .game .seat.me .seat-head { display: none; }
+}
+
+@media (max-width: 860px) {
+  .game .seat.me { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px; }
+  .game .seat.me .seat-head { margin: 0; }
+  .game .seat.me .hand-btns { grid-area: 1 / 2; margin: 0; }
+  .game .seat.me .hand-btns .btn { white-space: nowrap; padding: 4px 9px; }
+  .game .seat.me .hand.mine, .game .seat.me .trios { grid-column: 1 / -1; }
+  .game .seat.me .hand.mine { grid-row: 2; }
+  .game .seat.me .hand.mine:has(.card:nth-child(6)):not(:has(.card:nth-child(11))) {
+    max-width: calc(5 * var(--cw) + 24px); width: 100%; justify-self: center;
+  }
+  .game .seat.me .trios { grid-row: 3; }
+  .game .seat.me .who { flex-wrap: wrap; }
+  .game .seat.me .who .muted:has(.hand-help:only-child) { font-size: .72rem; }
+  .game .seat.me .hand.mine .card { touch-action: manipulation; }
+}
+@media (max-width: 860px) and (max-height: 650px) {
+  .game .seat.me .hand.mine { --cw: clamp(33px,6.6dvh,42px); }
+  .game .center .middle { --cw: clamp(34px,7dvh,43px); }
+  .game .center .label { display: none; }
+  .game .banner { font-size: .82rem; }
+  .game .goal { font-size: .68rem; }
+  .game .seat.me .avatar { display: none; }
+}
+@media (max-height: 460px) and (max-width: 860px) {
+  .game .seat.me .hand.mine:has(.card:nth-child(6)):not(:has(.card:nth-child(11))) { max-width: none; }
+  .game .seat.me .hand.mine { grid-area: 1 / 1; }
+  .game .seat.me .hand-btns { flex-direction: column; }
+}
+@media (min-width: 540px) and (max-width: 860px) and (max-height: 460px) {
+  .game .center .middle { grid-template-columns: repeat(var(--total),var(--cw)); }
+  .game .seat.opp .hand-btns .btn { white-space: nowrap; }
+  .game .ring .seat.opp:has(.hand-btns):not(:has(.face)) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-evenly; gap: 4px;
+  }
+}
