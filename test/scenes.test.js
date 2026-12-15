@@ -36,9 +36,15 @@ test('pausa do evento protege a troca e preserva o relógio', {timeout:12000}, a
   while (!latest?.scene) await wait(10);
   assert.equal(latest.scene.kind,'jaguar');
   assert.equal(latest.turnDeadline,null);
-  const action = {game:game.id,round:game.round,cardId:game.players.find(p=>p.id===playerId).hand[0].id};
-  for (const event of ['reveal','cartada','swap']) {
-    assert.match((await call(a,event,action)).error,/fim do evento/);
+  const ref = {game:game.id,round:game.round};
+  const action = {...ref,cardId:game.players.find(p=>p.id===playerId).hand[0].id};
+  const attempts = {
+    reveal: {...ref,step:0,type:'middle',idx:0},
+    cartada: {...ref,ids:game.middle.slice(0,3).map(c=>c.id)},
+    swap: action
+  };
+  for (const [event,payload] of Object.entries(attempts)) {
+    assert.match((await call(a,event,payload)).error,/fim do evento/,event);
   }
   const end = room.scene.endsAt;
   assert.ok((await call(b,'chat','oi')).ok);
