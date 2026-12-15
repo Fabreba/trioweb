@@ -69,6 +69,8 @@ function lobbyView(room, viewerId) {
     chat: room.chat.slice(-100),
     game: room.game ? room.game.viewFor(viewerId) : null,
     turnDeadline: room.turnDeadline || null,
+    scene: room.scene ? { kind: room.scene.kind, duration: room.scene.duration,
+      remaining: Math.max(0,room.scene.endsAt - Date.now()) } : null,
     dealPreview: dealPreview(room),
   };
 }
@@ -97,7 +99,32 @@ function sysMsg(room, text) {
   if (room.chat.length > 200) room.chat.shift();
 }
 
+const sceneLengths = { macaw: 2600, monkey: 2100, jaguar: 2400, wind: 1600 };
+
+// Só uma mudança de turno abre a cena. Presença e chat não reiniciam o relógio.
+function afterAction(room, previousRound) {
+  const g = room.game;
+  const kind = g.windRound === g.round ? 'wind' : g.visit?.kind;
+  if (g.round !== previousRound && kind) {
+    const duration = sceneLengths[kind];
+    room.turnDeadline = null;
+    room.scene = {kind, duration, endsAt: Date.now() + duration};
+    room.scene.timer = setTimeout(() => {
+      room.scene = null;
+      schedule(room);
+      broadcast(room);
+    }, duration);
+  } else schedule(room);
+  broadcast(room);
+}
+
+function requireOpenTable(room) {
+  if (room.scene) throw new Error('Aguarde o fim do evento.');
+}
+
 function clearTimers(room) {
+  clearTimeout(room.scene?.timer);
+  room.scene = null;
   clearTimeout(room.resolveTimer);
   clearTimeout(room.turnTimer);
   room.resolveTimer = null;
@@ -108,7 +135,7 @@ function clearTimers(room) {
 // Agenda o que for preciso depois de cada mudança no jogo.
 function schedule(room, presence = false) {
   const g = room.game;
-  if (!g) return;
+  if (!g || room.scene) return;
   const currentOnline = room.members.some(m => m.id === g.current().id && m.online);
   if (g.friends) {
     if (room.turnTimer) return;
@@ -130,10 +157,10 @@ function schedule(room, presence = false) {
   if (g.phase === 'resolving' && !room.resolveTimer) {
     room.resolveTimer = setTimeout(() => {
       room.resolveTimer = null;
+      const round = g.round;
       g.resolve();
       if (g.phase === 'over') onGameOver(room);
-      schedule(room);
-      broadcast(room);
+      afterAction(room, round);
     }, g.lastOutcome.cartada ? Math.min(1800, REVEAL_PAUSE_MS) : REVEAL_PAUSE_MS);
     return;
   }
@@ -148,9 +175,9 @@ function schedule(room, presence = false) {
       room.turnTimer = setTimeout(() => {
         room.turnTimer = null;
         sysMsg(room, offline ? `${g.current().name} está desconectado: vez pulada.` : `Tempo esgotado para ${g.current().name}.`);
+        const round = g.round;
         g.forfeitTurn();
-        schedule(room);
-        broadcast(room);
+        afterAction(room, round);
       }, ms);
     }
   }
@@ -429,6 +456,7 @@ io.on('connection', (socket) => {
 
   socket.on('reveal', handler(socket, (action) => {
     const { room, me } = getRoom(socket);
+    requireOpenTable(room);
     if (!room.game) throw new Error('Nenhuma partida em andamento.');
     const g = room.game;
     if (g.id !== action.game || g.round !== action.round || g.revealed.length !== action.step)
@@ -442,6 +470,7 @@ io.on('connection', (socket) => {
 
   socket.on('cartada', handler(socket, data => {
     const { room, me } = getRoom(socket);
+    requireOpenTable(room);
     if (!room.game || me.socketId !== socket.id) throw new Error('Partida indisponível.');
     room.game.bid(me.id, data);
     // Não reinicia o relógio nem avisa os adversários.
@@ -450,6 +479,7 @@ io.on('connection', (socket) => {
 
   socket.on('swap', handler(socket, (data) => {
     const { room, me } = getRoom(socket);
+    requireOpenTable(room);
     if (!room.game) throw new Error('Nenhuma partida em andamento.');
     if (room.game.id !== data.game || room.game.round !== data.round) throw new Error('Troca desatualizada.');
     room.game.chooseSwap(me.id, data.cardId);

@@ -754,3 +754,95 @@ body:has(.home) {
   .game .center { min-block-size: 0; }
   .game > :is(.bidbar,.pill,.btn) { align-self: center; margin-bottom: 4px; }
 }
+
+/* Visitas. A duração e o fim da pausa vêm da sala. */
+.wild-scene {
+  --light: #176953;
+  --size: min(62vw, 36dvh, 310px);
+  position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none;
+  display: grid; justify-items: center; align-content: center;
+  background: radial-gradient(ellipse at 50% 40%, var(--light), #041d20ea 57%, #021218f5);
+  animation: wild-fade var(--duration) both;
+}
+.wild-scene.monkey { --light: #8b5427; }
+.wild-scene.jaguar { --light: #603453; }
+.wild-scene::before, .wild-scene::after {
+  content: ""; position: absolute; inset: -6%;
+  background: url(grove.svg) left bottom / auto 100% no-repeat;
+  opacity: .6;
+  animation: foliage var(--duration) ease-out both;
+}
+.wild-scene::after { transform: rotate(180deg); opacity: .5; }
+.wild-shot { position: relative; width: var(--size); height: var(--size); z-index: 1; }
+.wild-actor, .wild-face { position: absolute; inset: 0; }
+.wild-face { background: url(fauna.svg) no-repeat 18.181818% 0/1200% 100%; }
+.wild-actor { filter: drop-shadow(0 12px 10px #01141666); }
+.macaw .wild-actor { animation: swoop var(--duration) both; }
+.wild-actor svg { width: 100%; margin-top: 12%; overflow: visible; }
+.wild-actor .wing { animation-iteration-count: infinite; }
+.monkey .wild-actor { transform-origin: 50% -60dvh; animation: swing-in var(--duration) both; }
+.monkey .wild-actor::before {
+  content: ""; position: absolute; bottom: 75%; left: 48%; width: 4%; height: 70dvh;
+  border-radius: 30%; background: repeating-linear-gradient(35deg,#416120 0 6px,#94b13e 7px 12px);
+}
+.jaguar .wild-face { background-position: 63.636364% 0; }
+.jaguar .wild-actor { animation: stalk var(--duration) both; }
+.claws {
+  position: absolute; inset: -6% auto 0 94%; width: 4%; border-radius: 100%;
+  background: #ffe091; box-shadow: -16px 0 #ffbd54, 16px 0 #ffdc8e;
+  transform: skew(-25deg); animation: scratch .68s .21s both;
+}
+.wild-card {
+  --side: 1; position: absolute; top: 57%; left: 40%; width: 20%; aspect-ratio: 2/3;
+  background: #1e6055 url(back.svg) center/cover; border: 2px solid #ffe2a2; border-radius: 10%;
+  box-shadow: 0 4px 9px #0007; animation: trade var(--duration) both;
+}
+.wild-card.right { --side: -1; }
+.monkey .wild-card { animation-name: toss; }
+.wild-caption { position: relative; z-index: 2; text-align: center; width: min(94vw, 640px);
+  color: white; text-shadow: 0 2px 6px #001414; font-size: clamp(16px, 2.6vmin, 22px);
+  line-height: 1.28; overflow-wrap: anywhere; text-wrap: balance; animation: announce .36s ease-out both; }
+.wild-caption strong { display: block; color: #ffda88; font: bold clamp(26px,6.9vmin,56px)/1.15 Georgia, serif; margin: .25em 0; }
+.wild-caption::after { content: ""; display: block; margin: 16px auto 0; width: 128px; height: 3px;
+  background: #ffda88; animation: countdown var(--duration) linear both; }
+@keyframes wild-fade { 0%,100% { opacity: 0 } 9%,92% { opacity: 1 } }
+@keyframes foliage { from { scale: 1.32 } to { scale: 1 } }
+@keyframes swoop {
+  0% { transform: translate(-75vw,-24vh) rotate(23deg) scale(.35) }
+  27% { transform: translate(9%,6%) rotate(-9deg) scale(1.12) }
+  48%,77% { transform: translateY(-3%) rotate(-4deg) }
+  100% { transform: translate(70vw,-40vh) scale(.62) }
+}
+@keyframes swing-in {
+  0% { transform: rotate(65deg) } 30% { transform: rotate(-10deg) }
+  52% { transform: rotate(5deg) } 74% { transform: rotate(-2deg) }
+  100% { transform: rotate(-55deg) }
+}
+@keyframes stalk { 0% { transform: scale(.32); opacity: 0 } 23% { transform: scale(1.13); opacity: 1 } 45% { transform: scale(.96) } 100% { transform: scale(1.08) } }
+@keyframes scratch { from { clip-path: inset(0 0 100% -30px) } 45% { clip-path: inset(0 -30px); opacity: 1 } to { opacity: 0 } }
+@keyframes trade {
+  0%,22% { transform: translateX(calc(var(--side)*80vw)) }
+  38% { transform: translateX(calc(var(--side)*210%)) rotate(calc(var(--side)*20deg)) }
+  58% { transform: translateY(calc(var(--side)*40%)) rotateY(80deg) }
+  77%,100% { transform: translateX(calc(var(--side)*-210%)) rotate(calc(var(--side)*-20deg)) }
+}
+@keyframes toss {
+  0%,18% { transform: translate(calc(var(--side)*65vw),70vh) }
+  42% { transform: translate(calc(var(--side)*205%),0) rotate(calc(var(--side)*30deg)) }
+  66% { transform: translate(calc(var(--side)*245%),-150%) rotate(calc(var(--side)*210deg)) }
+  90%,100% { transform: translate(calc(var(--side)*-45%),15%) rotate(calc(var(--side)*350deg)) }
+}
+@keyframes announce { from { transform: translateY(18px); opacity: 0 } }
+@keyframes countdown { to { transform: scaleX(0) } }
+.wild-scene.still, .wild-scene.still *, .wild-scene.still::before, .wild-scene.still::after,
+.wild-scene.still .wild-caption::after { animation: none; }
+.still .claws, .still .wild-caption::after { display: none; }
+.still .wild-card { transform: translateX(calc(var(--side)*210%)); }
+@media (min-aspect-ratio: 3/2) {
+  .wild-scene::before, .wild-scene::after { background-size: cover; }
+}
+@media (max-height: 420px) {
+  .wild-scene { --size: 32dvh; }
+  .wild-caption strong { font-size: 24px; }
+  .wild-caption::after { margin-top: 6px; }
+}

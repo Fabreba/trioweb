@@ -356,7 +356,7 @@
   function updateMusic() {
     if (!music) return;
     const play = jazz && !muted && !document.hidden && mix > 0;
-    const duck = document.querySelector('.cinema') ? .18 : 1;
+    const duck = document.querySelector('.cinema, .wild-scene') ? .18 : 1;
     music.gain.setTargetAtTime(play ? mix/100 * duck : 0, ctx.currentTime, .045);
     if (play && !clock) { scheduleMusic(); clock = setInterval(scheduleMusic, 70); }
     if (!play && clock) { clearInterval(clock); clock = null; }
@@ -431,7 +431,53 @@
   document.addEventListener('pointerdown', release);
   document.addEventListener('pointerout', e => { if (!e.relatedTarget) release(); });
 
+  // Contorno de voz por sílaba: início, duração, frequência base e arco em Hz.
+  const calls = {
+    macaw: [[.23,.42,710,390],[.79,.55,630,310]],
+    monkey: [[.12,.21,385,205],[.36,.18,440,260],[.58,.26,470,340],[.96,.42,360,250]],
+    jaguar: [[.09,1.23,86,42],[1.37,.48,65,18]]
+  };
+  function visitSound(kind) {
+    if (muted || document.hidden) return;
+    const c = ac();
+    if (!c) return;
+    const tau = Math.PI * 2;
+    const rate = c.sampleRate;
+    const voice = c.createBuffer(1, 2 * rate, rate);
+    const samples = voice.getChannelData(0);
+    for (const [start, length, base, arc] of calls[kind]) {
+      let phase = 0, breath = 0;
+      const offset = Math.floor(start * rate);
+      for (let i = 0; i < length * rate; i++) {
+        const t = i / rate, u = t / length;
+        const arch = Math.sin(Math.PI * u);
+        const air = Math.random() * 2 - 1;
+        breath += .09 * (air - breath);
+        phase += tau / rate * (base * (1 - .31*u) + arc*arch);
+        let value;
+        if (kind === 'macaw') {
+          const rasp = phase + .52*Math.sin(tau*87*t) + .7*breath;
+          value = .24*Math.sin(rasp) + .13*Math.sin(2*rasp) + .07*air;
+        } else if (kind === 'monkey') {
+          const hoot = phase + .21*Math.sin(tau*15*t);
+          value = .42*Math.sin(hoot) + .16*arch*Math.sin(2*hoot) + .1*breath;
+        } else {
+          const pulse = .74 + .26*Math.sin(tau*(29 - 6*u)*t);
+          value = .65*pulse*Math.tanh(3.6*breath + Math.sin(phase) + .48*Math.sin(phase*2.03));
+        }
+        samples[offset+i] = value * Math.pow(arch, .65);
+      }
+    }
+    const source = c.createBufferSource();
+    source.buffer = voice;
+    source.connect(master);
+    source.start();
+    if (kind === 'macaw') for (const t of [0,.26,.52]) noise(t,.21,{gain:.11,from:1700,to:310});
+    if (kind === 'monkey') sfx.shuffle(.45);
+  }
+
   window.FX = {
+    visitSound, updateMusic,
     showBid, closeBid, reduce, fireworks, gust,
     get jazz() { return jazz; },
     get mix() { return mix; },

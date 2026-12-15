@@ -35,7 +35,15 @@ function exercise(room, visits) {
       $('#events').close();
       for (const [before, after] of visits) {
         window.handlers.room({...room, game:before});
+        const frame = {...room,game:after,scene:{kind:after.visit.kind,duration:2400,remaining:2400}};
+        window.handlers.room(frame);
+        const stage = $('.wild-scene');
+        check(stage && $('#game').inert && fits($('.wild-caption')), 'cena '+after.visit.kind);
+        check($('.wild-caption').getBoundingClientRect().bottom <= innerHeight, 'legenda cortada');
+        window.handlers.room({...frame,chat:[{sys:true,text:'oi'}]});
+        check(stage === $('.wild-scene'), 'reiniciou com o chat');
         window.handlers.room({...room, game:after});
+        check(!$('.wild-scene') && !$('#game').inert, 'mesa não liberada');
         const box = $('.visit');
         check(box && fits(box) && fits($('.game')), 'aviso '+after.visit.kind);
         const rect = $('.seat.me').getBoundingClientRect();
