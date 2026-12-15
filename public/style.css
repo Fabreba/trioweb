@@ -740,3 +740,17 @@ body:has(.home) {
   60% { transform: translate(-25px,-14px) scale(1.35); }
   84% { transform: translate(5px,3px) rotate(6deg); }
 }
+
+/* Mantenha a mão acessível enquanto a visita ocupa o topo. */
+@media (min-width: 861px) and (min-height: 560px) {
+  #main[data-mode=game] { min-height: 0; min-width: 0; overflow: hidden; padding: 10px; }
+  #game, .game { height: 100%; }
+  .game { display: flex; flex-direction: column; }
+  .game > * { flex: none; }
+  .game .table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 16px; }
+  .game .board { margin: 4px 0 12px; }
+  .game .seat.me { max-height: 38dvh; overflow: auto; }
+  .game .revealed-zone:has(.muted) { display: none; }
+  .game .center { min-block-size: 0; }
+  .game > :is(.bidbar,.pill,.btn) { align-self: center; margin-bottom: 4px; }
+}
