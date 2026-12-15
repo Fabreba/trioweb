@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 820">
+ <defs>
+  <g id="frond">
+   <path fill="currentColor" d="M0 0Q67-143 276-137Q130-69 0 0"/>
+   <path d="M0 0Q100-91 256-132" fill="none" stroke="#81b987" opacity=".28" stroke-width="3"/>
+  </g>
+  <g id="bush">
+   <use href="#frond" transform="rotate(-52) scale(1.2)"/>
+   <use href="#frond" transform="rotate(-25) scale(1.3)"/>
+   <use href="#frond" transform="rotate(2) scale(1.18)"/>
+   <use href="#frond" transform="rotate(18) scale(1.04)"/>
+   <use href="#frond" transform="rotate(39) scale(1.4)"/>
+  </g>
+  <g id="edge">
+   <use href="#bush" color="#10504a" transform="translate(-75 770) scale(1.5)"/>
+   <use href="#bush" color="#072f34" transform="translate(120 865) rotate(-15)"/>
+   <use href="#bush" color="#041f28" transform="translate(10 850) scale(1.1)"/>
+   <use href="#bush" color="#187061" transform="translate(310 858) rotate(-52) scale(.45)"/>
+   <use href="#bush" color="#092e32" transform="translate(-75 -30) scale(1.2 -1.2)"/>
+   <g fill="#ffbf52"><circle cx="80" cy="486" r="3"/><circle cx="260" cy="701" r="3"/><circle cx="347" cy="760" r="2"/><circle cx="212" cy="156" r="2"/></g>
+  </g>
+ </defs>
+ <use href="#edge"/><use href="#edge" transform="translate(1440) scale(-1 1)"/>
+</svg>
