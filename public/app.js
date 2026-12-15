@@ -113,6 +113,7 @@
   }
 
   function renderHome() {
+    clearScene();
     const params = new URLSearchParams(location.search);
     const code = (params.get('sala') || '').toUpperCase();
     $app.innerHTML = `
@@ -403,6 +404,47 @@
       if (main.dataset.mode !== 'game') { main.innerHTML = '<div id="game"></div>'; main.dataset.mode = 'game'; }
       renderGame();
     }
+    syncScene(r);
+  }
+
+  function clearScene() {
+    const stage = document.querySelector('.wild-scene');
+    if (stage) { stage.remove(); FX.updateMusic(); }
+  }
+
+  function visitMessage(g) {
+    const visit = g.visit;
+    const names = Object.fromEntries(g.players.map(p => [p.id,p.name]));
+    return visit.hint || (visit.pair
+        ? visit.pair.map(id => names[id]).join(' e ') + (g.phase === 'swap' ? ' vão trocar uma carta.' : ' trocaram uma carta.')
+        : 'Troquei uma carta de cada mão com o centro!');
+  }
+
+  function syncScene({scene,game}) {
+    const table = document.getElementById('game');
+    if (table) table.inert = !!scene;
+    if (!scene || scene.kind === 'wind') return clearScene();
+    const key = game.id + '/' + game.round;
+    if (document.querySelector('.wild-scene')?.dataset.key === key) return;
+    clearScene();
+    const {kind,duration,remaining} = scene;
+    const stage = document.createElement('div');
+    stage.dataset.key = key;
+    stage.className = 'wild-scene ' + kind + (FX.reduce() ? ' still' : '');
+    stage.setAttribute('role','status');
+    stage.style.setProperty('--duration', duration + 'ms');
+    const actor = kind === 'macaw' ? macawArt() : '<i class="wild-face"></i>';
+    const props = kind === 'macaw' ? '' : '<i class="wild-card"></i><i class="wild-card right"></i>';
+    stage.innerHTML = `<div class="wild-shot" aria-hidden="true">
+      <div class="wild-actor">${actor}</div>${props}
+      ${kind === 'jaguar' ? '<div class="claws"></div>' : ''}
+      </div><div class="wild-caption"><strong>${visitors[kind][0]}</strong><span></span></div>`;
+    stage.querySelector('span').textContent = visitMessage(game);
+    $app.querySelector('.room').append(stage);
+    const elapsed = duration - remaining;
+    if (elapsed > 40) for (const anim of stage.getAnimations({subtree:true})) anim.currentTime = elapsed;
+    FX.updateMusic();
+    if (elapsed < 200) FX.visitSound(kind);
   }
 
   // ---------- lobby ----------
@@ -508,6 +550,7 @@
   }
 
   async function onMainClick(e) {
+    if (S.room?.scene) return;
     const el = e.target.closest('[data-act],[data-seat],[data-mode]');
     if (!el || el.disabled) return;
     if (el.dataset.mode) return sendRules({ mode: el.dataset.mode });
@@ -655,9 +698,7 @@
     let notice = '';
     if (visit) {
       const [title,,index] = visitors[visit.kind];
-      const message = visit.hint || (visit.pair
-        ? visit.pair.map(id => names[id]).join(' e ') + (g.phase === 'swap' ? ' vão trocar uma carta.' : ' trocaram uma carta.')
-        : 'Troquei uma carta de cada mão com o centro!');
+      const message = visitMessage(g);
       notice = `<div class="visit" role="status">${visit.kind === 'macaw' ? macawArt() : `<i class="animal" style="--animal:${index}"></i>`}
         <span><b>${title}</b> ${esc(message)}</span></div>`;
     }
@@ -739,6 +780,7 @@
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => document.querySelectorAll(sel);
     if (!pg) {
+      if (room.scene) return;
       // partida nova: distribuir cartas
       const cards = document.querySelectorAll('#game .card');
       const step = Math.min(24, 640 / Math.max(1, cards.length - 1));
@@ -751,15 +793,9 @@
       FX.bigText('🍃 VENTANIA!', 'wind');
       FX.gust(pg.middle);
     }
-    if (g.round > pg.round && g.visit) {
-      const icon = $('.visit svg, .visit i');
-      if (icon && !FX.reduce()) icon.classList.add('arrive');
-      if (g.visit.kind === 'macaw') sfx.match(5);
-      if (g.visit.kind === 'monkey') {
-        sfx.shuffle(.45);
-        const cards = $$('.middle .card');
-        g.visit.positions.forEach((idx,i) => addAnim(cards[idx], 'land', i*60));
-      }
+    if (prevRoom.scene?.kind === 'monkey' && !room.scene && g.visit?.kind === 'monkey') {
+      const cards = $$('.middle .card');
+      g.visit.positions.forEach((idx,i) => addAnim(cards[idx], 'land', i*60));
     }
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');
@@ -828,8 +864,8 @@
       return;
     }
     // minha vez
-    const myTurnNow = g.turn === room.you && g.phase === 'playing';
-    const myTurnBefore = pg.turn === room.you && pg.phase === 'playing';
+    const myTurnNow = !room.scene && g.turn === room.you && g.phase === 'playing';
+    const myTurnBefore = !prevRoom.scene && pg.turn === room.you && pg.phase === 'playing';
     if (myTurnNow && !myTurnBefore) {
       sfx.yourTurn();
       addAnim($('.seat.me'), 'glow-turn');
