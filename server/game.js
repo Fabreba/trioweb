@@ -20,6 +20,7 @@ const DEFAULT_RULES = {
   turnSeconds: 0,          // 0 = sem limite de tempo
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
   cartada: false,
+  macaw:false, monkey:false, jaguar:false,
   windEvery: 4,            // trocas de turno entre ventanias, 0 desliga
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
@@ -37,6 +38,7 @@ function sanitizeRules(input = {}) {
   const r = { ...DEFAULT_RULES };
   if (input.mode === 'spicy' || input.mode === 'simple') r.mode = input.mode;
   r.cartada = input.cartada === true;
+  for (const key of ['macaw','monkey','jaguar']) r[key] = input[key] === true;
   r.windEvery = clampInt(input.windEvery, 0, 20, r.windEvery);
   r.teams = !!input.teams;
   r.maxNumber = clampInt(input.maxNumber, 4, 20, r.maxNumber);
@@ -150,6 +152,8 @@ class Game {
     this.log = [];
     this.round = 0;
     this.windRound = null;
+    this.visit = null;
+    this.friends = null;
     this.rng = rng;
     this.bids = new Map(); // ordem de confirmação no servidor
     this.used = new Set();
@@ -195,7 +199,7 @@ class Game {
     const moves = [];
     for (const [pid, cid] of Object.entries(this.pendingSwaps)) {
       const p = this.player(pid);
-      const partner = this.partnerOf(p);
+      const partner = this.friends ? this.player(this.friends.find(id => id !== pid)) : this.partnerOf(p);
       moves.push({ from: p, to: partner, cid });
     }
     const taken = moves.map((m) => {
@@ -203,10 +207,14 @@ class Game {
       return { card: m.from.hand.splice(i, 1)[0], to: m.to };
     });
     taken.forEach((t) => { t.card.known = false; t.to.hand.push(t.card); });
+    if (this.friends) {
+      this.renewIds(this.friends.flatMap(id => this.player(id).hand));
+      this.friends = null;
+    }
     this.players.forEach((p) => sortHand(p.hand));
     this.pendingSwaps = {};
     this.phase = 'playing';
-    this.addLog('Trocas secretas feitas entre parceiros.');
+    this.addLog('Troca secreta concluída.');
   }
 
   addLog(text) {
@@ -321,6 +329,63 @@ class Game {
       this.startSwap([...this.swapTeams]);
       this.swapTeams.clear();
     }
+    this.visit = null;
+    if (this.phase === 'playing' && this.windRound !== this.round) this.drawVisit();
+  }
+
+  // Não deixe que os identificadores anteriores denunciem as cartas trocadas.
+  renewIds(cards) {
+    const used = new Set([...this.middle.filter(Boolean), ...this.players.flatMap(p => p.hand)].map(c => c.id));
+    for (const c of cards) {
+      do { c.id = randomInt(1, 2 ** 40); } while (used.has(c.id));
+      used.add(c.id);
+    }
+  }
+
+  drawVisit() {
+    const active = this.players.filter(p => p.hand.length);
+    const slots = this.middle.flatMap((c,i) => c ? [i] : []);
+    const choices = [];
+    if (this.rules.macaw && active.length) choices.push('macaw');
+    if (this.rules.monkey && active.length === this.players.length && slots.length >= active.length) choices.push('monkey');
+    if (this.rules.jaguar && active.length >= 2) choices.push('jaguar');
+    if (!choices.length || this.rng() >= 1/3) return;
+    const pick = list => list[Math.floor(this.rng()*list.length)];
+    const kind = pick(choices);
+    this.visit = {kind, round:this.round};
+    if (kind === 'macaw') {
+      const pairs = new Set();
+      for (const {hand} of active) {
+        hand.forEach((c,i) => { if (c.v === hand[i-1]?.v) pairs.add(c.v); });
+      }
+      if (pairs.size) this.visit.hint = 'Pssiu… alguém tem pelo menos duas cartas de número ' + pick([...pairs]) + '!';
+      else if (slots.length) this.visit.hint = 'Vi um ' + this.middle[pick(slots)].v + ' no centro da mesa!';
+      else this.visit.hint = 'Alguém tem um ' + pick(pick(active).hand).v + ' na mão!';
+    } else if (kind === 'monkey') {
+      const positions = shuffle(slots,this.rng).slice(0,active.length);
+      active.forEach(({hand},i) => {
+        const j = Math.floor(this.rng()*hand.length), k = positions[i];
+        [hand[j],this.middle[k]] = [this.middle[k],hand[j]];
+        hand[j].known = this.middle[k].known = false;
+        sortHand(hand);
+      });
+      this.renewIds([...active.flatMap(p => p.hand), ...positions.map(i => this.middle[i])]);
+      this.visit.positions = positions.sort((a,b) => a-b);
+    } else {
+      this.friends = shuffle(active,this.rng).slice(0,2).map(p => p.id);
+      this.visit.pair = this.friends;
+      this.pendingSwaps = Object.fromEntries(this.friends.map(id => [id,null]));
+      this.phase = 'swap';
+    }
+  }
+
+  finishFriends() {
+    if (!this.friends) return;
+    for (const id of this.friends) {
+      const hand = this.player(id).hand;
+      this.pendingSwaps[id] ??= hand[Math.floor(this.rng()*hand.length)].id;
+    }
+    this.applySwaps();
   }
 
   // Aplica o resultado depois da pausa de exibição.
@@ -446,6 +511,7 @@ class Game {
       turn: this.current().id,
       round: this.round,
       windRound: this.windRound,
+      visit: this.visit,
       bid: this.rules.cartada && viewer ? {
         used: this.used.has(viewerId),
         queued: this.phase !== 'over' && this.bids.has(viewerId),

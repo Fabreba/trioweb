@@ -118,14 +118,16 @@
     $app.innerHTML = `
     <div class="home">
       <header class="brand">
-        <div class="fan" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="canopy" aria-hidden="true"><div class="fan"><i></i><i></i><i></i></div><div class="flying">${macawArt()}</div></div>
+        <div class="eyebrow">MEMÓRIA E DEDUÇÃO · 2 A 6 JOGADORES</div>
         <h1>Trio<span>Web</span></h1>
-        <p>Vire as cartas. Lembre onde estão.<br>Encontre três iguais.</p>
+        <p>Você viu dois setes. Onde foi parar o terceiro?<br>Junte três cartas iguais antes que o macaco mude tudo de lugar.</p>
       </header>
       <section class="ticket" aria-label="Jogar online">
+        <h2 id="welcome">Chame a turma</h2>
         <nav aria-label="Sala">
           <button id="newRoom" aria-controls="createForm">Criar sala</button>
-          <button id="existingRoom" aria-controls="joinForm">Entrar</button>
+          <button id="existingRoom" aria-controls="joinForm">Tenho código</button>
         </nav>
         <label>Seu apelido<input id="name" maxlength="20" value="${esc(S.name)}" placeholder="Como quer ser chamado?" autocomplete="nickname"></label>
         <form id="joinForm">
@@ -134,6 +136,7 @@
           <button class="btn accent">Entrar na sala <span>→</span></button>
         </form>
         <form id="createForm">
+          <label class="wild-preset"><input type="checkbox" id="wild" checked><span>Jogar com eventos<small>Arara, macaco, onça e ventania. Você escolhe quais ficam na sala.</small></span></label>
           <label>Senha da sala<input id="createPw" type="password" maxlength="128" placeholder="Opcional" autocomplete="new-password"></label>
           <button class="btn accent">Criar sala <span>→</span></button>
         </form>
@@ -146,6 +149,7 @@
     function selectRoom(join) {
       byId('joinForm').hidden = !join;
       byId('createForm').hidden = join;
+      byId('welcome').textContent = join ? 'Seu lugar à mesa' : 'Chame a turma';
       byId('newRoom').setAttribute('aria-pressed', String(!join));
       byId('existingRoom').setAttribute('aria-pressed', String(join));
     }
@@ -165,7 +169,9 @@
     document.getElementById('createForm').onsubmit = async (e) => {
       e.preventDefault();
       const name = getName(); if (!name) return;
-      const res = await emit('create', { name, password: document.getElementById('createPw').value });
+      const wild = byId('wild').checked;
+      const res = await emit('create', { name, password: byId('createPw').value,
+        rules:{macaw:wild,monkey:wild,jaguar:wild,windEvery:wild ? 4 : 0} });
       if (res.ok) enterRoom(res);
     };
     document.getElementById('joinForm').onsubmit = async (e) => {
@@ -190,9 +196,44 @@
     if (code) document.getElementById(S.name ? 'joinPw' : 'name').focus();
   }
 
+  const visitors = {
+    macaw: ['Arara Fofoqueira', 'Conta uma pista verdadeira para todos, sem dizer quem tem a carta.', 1],
+    monkey: ['Macaco Travesso', 'Troca uma carta aleatória de cada mão por uma do centro. Só aparece se houver cartas para todos.', 2],
+    jaguar: ['Amigos da Onça', 'Dois sorteados escolhem uma carta em segredo para trocar entre si. Após 12 segundos, o jogo escolhe por quem faltar.', 7]
+  };
+
+  function macawArt() {
+    return `<svg viewBox="0 0 200 148" aria-hidden="true">
+      <path fill="#1676a4" d="M102 92Q38 111 4 146L108 110Z"/>
+      <path fill="#f36439" d="M106 91L24 143L113 103Z"/>
+      <path fill="#b33732" d="M140 75Q173 51 162 8Q141 30 110 40Z"/>
+      <path fill="#ec4936" d="M62 94Q93 84 111 49C133 8 176 31 171 63Q158 64 151 86Q126 126 62 94"/>
+      <path fill="#ffb239" d="M80 99Q128 120 151 76Q140 115 80 99"/>
+      <g class="wing"><path fill="#075b8e" d="M120 81Q39 84 8 6L89 27Q115 46 120 81"/>
+      <path fill="#26acaf" d="M120 81Q64 64 23 4L86 24Z"/>
+      <path fill="#ffbd33" d="M120 81Q75 66 51 12Q115 21 120 81"/>
+      <path fill="#fc563b" d="M120 81Q91 66 76 22Q120 27 120 81"/></g>
+      <ellipse cx="149" cy="56" rx="19" ry="17" fill="#fff0cd"/>
+      <path fill="#112b3e" d="M164 43Q199 42 190 79Q182 64 159 65ZM157 68L178 71L155 82Z"/>
+      <circle cx="148" cy="52" r="6" fill="#152c35"/><circle cx="150" cy="50" r="2" fill="white"/>
+    </svg>`;
+  }
+
+  function eventControls(rules, host) {
+    const disabled = host ? '' : 'disabled';
+    return `<p class="muted">A cada troca de turno sem ventania ou troca de equipe, há 1 chance em 3 de aparecer um dos bichos disponíveis. ${host ? 'As mudanças valem para os próximos eventos.' : 'Só o anfitrião altera os eventos.'}</p>
+      ${Object.entries(visitors).map(([k,[name,desc,index]]) => `<label class="animal-row">
+        <i class="animal" style="--animal:${index}"></i><span>${name}<small>${desc}</small></span>
+        <input data-event="${k}" type="checkbox" ${rules[k] ? 'checked' : ''} ${disabled}></label>`).join('')}
+      <label class="animal-row"><i aria-hidden="true">🍃</i><span>Ventania<small>Embaralha o centro a cada 1 a 20 trocas de turno. Use 0 para desligar.</small></span>
+        <input data-event="windEvery" type="number" value="${rules.windEvery}" min="0" max="20" ${disabled}></label>`;
+  }
+
   function howToHTML() {
     return `<div class="panel how">
       <h2>Como jogar</h2>
+      <p>Encontre três cartas iguais. Você pode combinar cartas do centro, da sua mão e de outras pessoas. O segredo é lembrar o que já apareceu.</p>
+      <p>Em <b>Eventos</b>, confira quais bichos podem visitar a mesa. O anfitrião pode ligar e desligar cada um durante a partida.</p>
       <p>No 1x1, são 30 cartas de 1 a 10, com 10 para cada jogador e 10 no centro. Com 3 a 6 jogadores, são 36 cartas de 1 a 12. Há três de cada número nas regras padrão. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
       <p><b>Na sua vez</b>, revele cartas uma de cada vez. Cada revelação pode ser:</p>
       <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
@@ -224,7 +265,7 @@
           <button class="btn sm ghost" id="copyLink" title="Copiar convite">🔗 Convidar</button></div>
         <button id="chatToggle" class="mobile-only btn sm ghost" aria-controls="chatSide" aria-expanded="false">Chat</button>
         <button id="menuToggle" class="mobile-only btn sm ghost" aria-controls="options" aria-expanded="false" aria-label="Menu da sala">☰</button>
-        <div class="top-actions" id="options">${preferences()}<button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
+        <div class="top-actions" id="options"><button class="btn sm ghost" id="eventBtn">Eventos</button>${preferences()}<button class="btn sm ghost sound-btn" id="soundBtn" title="Som"></button><button class="btn sm ghost" id="howTop">📖 Regras</button><button class="btn sm ghost" id="leaveBtn">Sair</button></div>
       </header>
       <div class="room-body">
         <main id="main"></main>
@@ -234,6 +275,10 @@
           <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="300" placeholder="Mensagem..." autocomplete="off"><button class="btn sm primary">Enviar</button></form>
         </aside>
       </div>
+      <dialog id="events" aria-labelledby="eventsTitle">
+        <form method="dialog"><button class="btn sm ghost">Fechar</button></form>
+        <h2 id="eventsTitle">Eventos da mesa</h2><div id="eventList"></div>
+      </dialog>
       <dialog id="ranking" aria-labelledby="rankTitle">
         <form method="dialog"><button class="btn sm ghost">Fechar</button></form>
         <h2 id="rankTitle">Ranking da sala</h2>
@@ -244,6 +289,21 @@
       <div id="modal"></div>
     </div>`;
     const roomEl = $app.querySelector('.room');
+    document.getElementById('eventBtn').onclick = () => document.getElementById('events').showModal();
+    roomEl.addEventListener('change', async e => {
+      const input = e.target, key = input.dataset.event;
+      if (!key) return;
+      const value = input.type === 'checkbox' ? input.checked : Number(input.value);
+      if (!input.checkValidity() || input.value === '') {
+        input.value = S.room.rules[key];
+        return toast('Escolha um número inteiro de 0 a 20.');
+      }
+      const result = await emit('eventRule',{key,value});
+      if (!result.ok && input.isConnected) {
+        if (input.type === 'checkbox') input.checked = S.room.rules[key];
+        else input.value = S.room.rules[key];
+      }
+    });
     const rankButton = document.createElement('button');
     rankButton.className = 'btn sm ghost';
     rankButton.textContent = '🏆 Ranking';
@@ -320,6 +380,7 @@
   function renderRoom() {
     const r = S.room;
     document.getElementById('roomCode').textContent = r.code;
+    setHTML(document.getElementById('eventList'),eventControls(r.rules,r.you === r.hostId));
     let position = 0;
     setHTML(document.getElementById('rankRows'), (r.ranking || []).map((p,i,list) => {
       const prev = list[i-1];
@@ -402,8 +463,8 @@
         ${chk('cartada', 'Cartada', 'Uma vez por partida, tente uma trinca fora da sua vez. Se errar, perde a próxima vez.')}
         ${chk('allowOwnHand', 'Pode revelar cartas da própria mão')}
         ${num('turnSeconds', 'Tempo por vez (segundos)', 0, 300, '0 = sem limite')}
-        ${num('windEvery', 'Ventania a cada quantas trocas de turno?', 0, 20, 'De 1 a 20. Troca as cartas do centro de lugar para todos. Use 0 para desligar.')}
       </div>
+      <h3>Eventos da mesa</h3>${eventControls(R,editable)}
       <details ${(!duel && R.maxNumber !== 12) || R.copies !== 3 || R.handSize || R.middleSize ? 'open' : ''}><summary>Baralho e distribuição</summary>
         <div class="rules-grid">
           ${duel ? '' : num('maxNumber', 'Cartas de 1 até', 4, 20, 'Oficial: 12')}
@@ -516,6 +577,8 @@
       banner = `<div class="banner win">${g.winner.draw ? '🤝' : '🏆'} ${esc(g.winner.playerIds.map((id) => names[id]).join(' e '))} ${result}! <small>(${esc(g.winner.reason)})</small>${won && !g.winner.draw ? ' 🎉' : ''}
         <button class="btn sm ghost" data-ranking>Ranking</button>
         ${isHost ? '<button class="btn accent" data-act="start">Jogar de novo</button><button class="btn ghost" data-act="stop">Voltar à sala</button>' : ''}</div>`;
+    } else if (g.phase === 'swap' && g.visit?.kind === 'jaguar') {
+      banner = `<div class="banner turn">${g.swap.mustChoose ? 'Escolha uma carta da sua mão para trocar.' : 'Aguardando a troca secreta…'}</div>`;
     } else if (g.phase === 'swap') {
       const waiting = g.swap.waiting.map((id) => names[id]).join(', ');
       banner = g.swap.mustChoose
@@ -532,7 +595,7 @@
         ? `<div class="banner turn">Sua vez! ${g.revealed.length ? `Ache outra carta ${g.revealed[0].v}.` : 'Escolha o centro ou uma ponta.'}</div>`
         : `<div class="banner">Vez de <b>${esc(cur.name)}</b>${g.revealed.length ? ` (procurando ${g.revealed[0].v})` : ''}</div>`;
     }
-    const timer = r.turnDeadline && g.phase === 'playing' ? `<span class="timer" data-deadline="${r.turnDeadline}"></span>` : '';
+    const timer = r.turnDeadline && (g.phase === 'playing' || g.phase === 'swap') ? `<span class="timer" data-deadline="${r.turnDeadline}"></span>` : '';
 
     const triosHTML = (team) => {
       const list = g.trios[team] || [];
@@ -588,11 +651,22 @@
       : '';
 
     const goal = R.mode === 'simple' ? `${R.triosToWin} trincas` : `${R.linkedToWin} trincas ligadas (soma/dif. ${R.linkTarget})`;
+    const visit = g.visit && !g.revealed.length && g.phase !== 'over' ? g.visit : null;
+    let notice = '';
+    if (visit) {
+      const [title,,index] = visitors[visit.kind];
+      const message = visit.hint || (visit.pair
+        ? visit.pair.map(id => names[id]).join(' e ') + (g.phase === 'swap' ? ' vão trocar uma carta.' : ' trocaram uma carta.')
+        : 'Troquei uma carta de cada mão com o centro!');
+      notice = `<div class="visit" role="status">${visit.kind === 'macaw' ? macawArt() : `<i class="animal" style="--animal:${index}"></i>`}
+        <span><b>${title}</b> ${esc(message)}</span></div>`;
+    }
     const moved = g.windRound === g.round && g.phase === 'playing' && !g.revealed.length;
 
     setHTML(document.getElementById('game'), `
       <div class="game" data-phase="${g.phase}">
         <div class="game-top">${banner}${timer}</div>
+        ${notice}
         ${moved ? '<div class="muted" role="status">🍃 Ventania: centro embaralhado.</div>' : ''}
         <div class="goal muted">Objetivo: ${goal}${R.instantWin ? ` · trinca de ${R.instantNumber} vence na hora` : ''}${R.teams ? ' · times' : ''}${R.casual ? ' · casual friendly' : ''}
           ${isHost && g.phase !== 'over' ? '<button class="btn sm ghost" data-act="stop">Encerrar partida</button>' : ''}</div>
@@ -676,6 +750,16 @@
     if (g.round > pg.round && g.windRound === g.round && document.getElementById('wind').checked) {
       FX.bigText('🍃 VENTANIA!', 'wind');
       FX.gust(pg.middle);
+    }
+    if (g.round > pg.round && g.visit) {
+      const icon = $('.visit svg, .visit i');
+      if (icon && !FX.reduce()) icon.classList.add('arrive');
+      if (g.visit.kind === 'macaw') sfx.match(5);
+      if (g.visit.kind === 'monkey') {
+        sfx.shuffle(.45);
+        const cards = $$('.middle .card');
+        g.visit.positions.forEach((idx,i) => addAnim(cards[idx], 'land', i*60));
+      }
     }
     if (pg.bid?.queued && !g.bid?.queued && !g.bid?.used && g.phase !== 'over')
       toast('A Cartada não foi executada. Sua ficha continua disponível.', 'ok');

@@ -110,6 +110,17 @@ function schedule(room, presence = false) {
   const g = room.game;
   if (!g) return;
   const currentOnline = room.members.some(m => m.id === g.current().id && m.online);
+  if (g.friends) {
+    if (room.turnTimer) return;
+    room.turnDeadline = Date.now() + 12000;
+    room.turnTimer = setTimeout(() => {
+      room.turnTimer = null;
+      g.finishFriends();
+      schedule(room);
+      broadcast(room);
+    }, 12000);
+    return;
+  }
   if (presence && room.timerOnline === currentOnline && room.turnTimer) return;
   const remaining = room.turnDeadline ? Math.max(1, room.turnDeadline - Date.now()) : 0;
   room.timerOnline = currentOnline;
@@ -333,6 +344,14 @@ io.on('connection', (socket) => {
     me.lastChat = now;
     room.chat.push({ id: crypto.randomUUID(), from: me.name, fromId: me.id, text: msg, t: now });
     if (room.chat.length > 200) room.chat.shift();
+    broadcast(room);
+  }));
+
+  socket.on('eventRule', handler(socket, ({key,value}) => {
+    const {room,me} = getRoom(socket);
+    if (room.hostId !== me.id) throw new Error('Só o anfitrião pode mudar os eventos.');
+    room.rules[key] = value;
+    if (room.game) room.game.rules[key] = value;
     broadcast(room);
   }));
 
