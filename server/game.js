@@ -21,6 +21,10 @@ const DEFAULT_RULES = {
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
   cartada: false,
   macaw:false, monkey:false, jaguar:false,
+  macawChance:11, monkeyChance:11, jaguarChance:11,
+  macawRandom:true, monkeyRandom:true, jaguarRandom:true,
+  macawEvery:3, monkeyEvery:5, jaguarEvery:6,
+  wind:true, windRandom:false, windChance:25,
   windEvery: 4,            // trocas de turno entre ventanias, 0 desliga
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
@@ -39,6 +43,14 @@ function sanitizeRules(input = {}) {
   if (input.mode === 'spicy' || input.mode === 'simple') r.mode = input.mode;
   r.cartada = input.cartada === true;
   for (const key of ['macaw','monkey','jaguar']) r[key] = input[key] === true;
+  for (const key of ['macaw','monkey','jaguar']) {
+    r[key+'Random'] = input[key+'Random'] !== false;
+    r[key+'Every'] = clampInt(input[key+'Every'],0,20,r[key+'Every']);
+  }
+  r.wind = input.wind !== false;
+  r.windRandom = input.windRandom === true;
+  for (const key of ['macawChance','monkeyChance','jaguarChance','windChance'])
+    r[key] = clampInt(input[key], 0, 100, r[key]);
   r.windEvery = clampInt(input.windEvery, 0, 20, r.windEvery);
   r.teams = !!input.teams;
   r.maxNumber = clampInt(input.maxNumber, 4, 20, r.maxNumber);
@@ -151,6 +163,8 @@ class Game {
     this.winner = null; // {team, reason, playerIds}
     this.log = [];
     this.round = 0;
+    this.receipts = new Map();
+    this.lastFixed = new Map();
     this.windRound = null;
     this.visit = null;
     this.friends = null;
@@ -204,11 +218,15 @@ class Game {
     }
     const taken = moves.map((m) => {
       const i = m.from.hand.findIndex((c) => c.id === m.cid);
-      return { card: m.from.hand.splice(i, 1)[0], to: m.to };
+      return { card: m.from.hand.splice(i, 1)[0], from: m.from, to: m.to };
     });
     taken.forEach((t) => { t.card.known = false; t.to.hand.push(t.card); });
     if (this.friends) {
       this.renewIds(this.friends.flatMap(id => this.player(id).hand));
+      for (const {to,card} of taken) {
+        const outgoing = taken.find(t => t.from === to).card;
+        this.receipts.set(to.id,{sent:outgoing.v,received:card.v,cardId:card.id});
+      }
       this.friends = null;
     }
     this.players.forEach((p) => sortHand(p.hand));
@@ -330,7 +348,8 @@ class Game {
       this.swapTeams.clear();
     }
     this.visit = null;
-    if (this.phase === 'playing' && this.windRound !== this.round) this.drawVisit();
+    this.receipts.clear();
+    this.drawVisit();
   }
 
   // Não deixe que os identificadores anteriores denunciem as cartas trocadas.
@@ -345,13 +364,42 @@ class Game {
   drawVisit() {
     const active = this.players.filter(p => p.hand.length);
     const slots = this.middle.flatMap((c,i) => c ? [i] : []);
-    const choices = [];
-    if (this.rules.macaw && active.length) choices.push('macaw');
-    if (this.rules.monkey && active.length === this.players.length && slots.length >= active.length) choices.push('monkey');
-    if (this.rules.jaguar && active.length >= 2) choices.push('jaguar');
-    if (!choices.length || this.rng() >= 1/3) return;
+    const eligible = [];
+    if (this.phase === 'playing') {
+      if (this.rules.macaw && active.length) eligible.push('macaw');
+      if (this.rules.monkey && active.length === this.players.length && slots.length >= active.length) eligible.push('monkey');
+      if (this.rules.jaguar && active.length >= 2) eligible.push('jaguar');
+    }
+    if (this.rules.wind && slots.length >= 2) eligible.push('wind');
+    // Em coincidências, prioriza quem ficou mais tempo sem aparecer.
+    const due = eligible.filter(key => !this.rules[key+'Random'] &&
+      this.rules[key+'Every'] > 0 && this.round % this.rules[key+'Every'] === 0);
+    due.sort((a,b) => (this.lastFixed.get(a) || 0) - (this.lastFixed.get(b) || 0) ||
+      Number(b === 'wind') - Number(a === 'wind'));
+    let kind = due[0];
+    if (kind) this.lastFixed.set(kind,this.round);
+    else if (this.phase === 'playing')
+      kind = this.rollEvent(eligible.filter(key => this.rules[key+'Random']));
+    if (!kind) return;
+    if (kind === 'wind') return this.shuffleMiddle();
+    this.applyVisit(kind,active,slots);
+  }
+
+  rollEvent(choices) {
+    // Um único sorteio. Até 100, a sobra é uma vez sem evento.
+    const weight = key => this.rules[key + 'Chance'];
+    const total = choices.reduce((sum,key) => sum + weight(key),0);
+    if (!total) return;
+    const roll = this.rng() * Math.max(100,total);
+    let limit = 0;
+    return choices.find(key => {
+      limit += weight(key);
+      return roll < limit;
+    });
+  }
+
+  applyVisit(kind,active,slots) {
     const pick = list => list[Math.floor(this.rng()*list.length)];
-    const kind = pick(choices);
     this.visit = {kind, round:this.round};
     if (kind === 'macaw') {
       const pairs = new Set();
@@ -363,13 +411,17 @@ class Game {
       else this.visit.hint = 'Alguém tem um ' + pick(pick(active).hand).v + ' na mão!';
     } else if (kind === 'monkey') {
       const positions = shuffle(slots,this.rng).slice(0,active.length);
-      active.forEach(({hand},i) => {
+      const swaps = active.map(({hand,id},i) => {
         const j = Math.floor(this.rng()*hand.length), k = positions[i];
         [hand[j],this.middle[k]] = [this.middle[k],hand[j]];
         hand[j].known = this.middle[k].known = false;
+        const received = hand[j];
         sortHand(hand);
+        return {id,received,sent:this.middle[k].v};
       });
       this.renewIds([...active.flatMap(p => p.hand), ...positions.map(i => this.middle[i])]);
+      for (const {id,received,sent} of swaps)
+        this.receipts.set(id,{sent,received:received.v,cardId:received.id});
       this.visit.positions = positions.sort((a,b) => a-b);
     } else {
       this.friends = shuffle(active,this.rng).slice(0,2).map(p => p.id);
@@ -433,8 +485,6 @@ class Game {
 
   advance() {
     this.round++;
-    const every = this.rules.windEvery;
-    if (every && this.round % every === 0) this.shuffleMiddle();
     do {
       this.turn = (this.turn + 1) % this.players.length;
     } while (this.skip.delete(this.current().id));
@@ -512,6 +562,7 @@ class Game {
       round: this.round,
       windRound: this.windRound,
       visit: this.visit,
+      exchange: viewer ? this.receipts.get(viewerId) || null : null,
       bid: this.rules.cartada && viewer ? {
         used: this.used.has(viewerId),
         queued: this.phase !== 'over' && this.bids.has(viewerId),

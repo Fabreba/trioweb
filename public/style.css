@@ -846,3 +846,44 @@ body:has(.home) {
   .wild-caption strong { font-size: 24px; }
   .wild-caption::after { margin-top: 6px; }
 }
+
+.odds-summary { color: var(--accent); font-weight: 700; font-size: .9rem; margin: 12px 0; }
+.event-choice { padding-bottom: 12px; }
+.event-choice .animal-row { grid-template-columns: 40px minmax(0,1fr) auto; padding-bottom: 6px; }
+.event-choice small { display: block; color: var(--muted); line-height: 1.4; }
+.event-choice .event-odds, .event-choice .event-mode, .event-choice .wind-interval {
+  display: flex; align-items: center; gap: 10px; margin: 0; font-size: .9rem; min-height: 38px;
+}
+.event-odds input[type=range] {
+  flex: 1; min-width: 0; width: 0; height: 38px; padding: 0; margin: 0;
+  accent-color: var(--primary); cursor: pointer; background: transparent;
+}
+.event-odds output { color: var(--accent); font-weight: 700; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.event-odds:has(:disabled) { opacity: .72; }
+.event-mode select { flex: 1; min-width: 0; width: 0; padding: 7px 3px; font-size: .88rem; }
+.event-choice .event-mode { justify-content: space-between; font-weight: 600; }
+.wind-interval input[type=number] { width: 62px; padding: 7px; }
+
+/* A carta recebida continua identificável depois que a animação termina. */
+.swap-note { color: #ffdc85; font-size: .86rem; line-height: 1.1; }
+.mine .card.received:not(.marked):not(:focus-visible) {
+  outline: 3px dashed #ffcf55; outline-offset: 0;
+  box-shadow: 0 0 0 4px #562a06, 0 0 13px #ffb2189c;
+}
+.mine .card.received:not(.marked)::after {
+  content: '↓'; position: absolute; left: 0; top: 0; z-index: 2;
+  background: #562a06; color: #ffe283; font: bold 13px/16px system-ui;
+  width: 15px; text-align: center; border-radius: 4px 0 6px 0;
+}
+.mine .card.receive-card { animation: receive-card 1.65s ease-out both; z-index: 3; }
+@keyframes receive-card {
+  0% { translate: 0 -85%; rotate: -10deg; scale: .82; opacity: .35; }
+  20% { translate: 0 4%; rotate: 2deg; scale: 1.06; opacity: 1; }
+  32%, 70% { translate: 0 0; rotate: 0deg; scale: 1; outline-color: #fff6c9; outline-offset: 4px; }
+  51%, 100% { outline-color: #ffcf55; outline-offset: 0; }
+}
+
+@media (max-width: 365px) and (min-height: 461px) and (max-height: 620px) {
+  .game:has(.swap-note) .center .middle { --cw: 34px; }
+  .game:has(.swap-note) .visit .animal { width: 26px; }
+}

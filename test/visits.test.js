@@ -31,6 +31,10 @@ test('macaco troca uma por pessoa, sem repetir o centro nem perder cartas',()=>{
     assert.equal(new Set(g.visit.positions).size,n);
     g.players.forEach((p,i)=>{
       assert.equal(p.hand.length,hands[i].length);
+      const received = p.hand.find(c=>center.includes(c));
+      const sent = hands[i].find(c=>!p.hand.includes(c));
+      assert.deepEqual(g.viewFor(p.id).exchange,{sent:sent.v,received:received.v,cardId:received.id});
+      assert.equal(g.viewFor('plateia').exchange,null);
       assert.equal(p.hand.filter(c=>center.includes(c)).length,1);
       assert.equal(g.middle.filter(c=>hands[i].includes(c)).length,1);
       assert.ok(p.hand.every((c,j)=>!j||p.hand[j-1].v<=c.v));
@@ -56,7 +60,12 @@ test('onça aceita só os dois sorteados, protege as escolhas e completa o prazo
   g.chooseSwap(a.id,oldId);
   assert.deepEqual(g.viewFor(b.id).swap.waiting,[b.id]);
   assert.throws(()=>g.chooseSwap(a.id,oldId));
+  assert.equal(g.viewFor(a.id).exchange,null);
+  const back = b.hand[0];
   g.finishFriends();
+  assert.deepEqual(g.viewFor(a.id).exchange,{sent:sent.v,received:back.v,cardId:back.id});
+  assert.equal(g.viewFor(other.id).exchange,null);
+  assert.equal(g.viewFor('plateia').exchange,null);
   assert.ok(b.hand.includes(sent));
   assert.notEqual(sent.id,oldId);
   assert.equal(g.phase,'playing');
@@ -90,4 +99,82 @@ test('controle ao vivo aceita apenas as regras de eventos',()=>{
   assert.ok(!valid('eventRule',{key:'windEvery',value:21}));
   assert.ok(!valid('eventRule',{key:'teams',value:true}));
   assert.ok(!valid('eventRule',{key:'monkey',value:1}));
+});
+
+test('um único sorteio respeita os quatro percentuais e a chance de não acontecer nada',()=>{
+  const counts = {macaw:0,monkey:0,jaguar:0,wind:0,none:0};
+  for (let i=0;i<100;i++) {
+    const g=setup('macaw');
+    Object.assign(g.rules,{monkey:true,jaguar:true,windRandom:true,windEvery:1,
+      macawChance:10,monkeyChance:15,jaguarChance:20,windChance:25});
+    g.rng=()=>(i+.5)/100;
+    g.forfeitTurn();
+    assert.ok(!(g.visit && g.windRound === g.round));
+    counts[g.windRound === g.round ? 'wind' : g.visit?.kind || 'none']++;
+  }
+  assert.deepEqual(counts,{macaw:10,monkey:15,jaguar:20,wind:25,none:30});
+});
+test('soma acima de 100 é proporcional e eventos a zero ficam fora',()=>{
+  const g=setup('macaw');
+  Object.assign(g.rules,{macawChance:0,monkey:true,monkeyChance:50,windRandom:true,windChance:100});
+  g.rng=()=>.33;
+  g.forfeitTurn();
+  assert.equal(g.visit.kind,'monkey');
+  g.rng=()=>.34;
+  g.forfeitTurn();
+  assert.equal(g.windRound,g.round);
+  g.rules.wind=false;
+  g.rules.monkey=false;
+  g.rng=()=>0;
+  g.forfeitTurn();
+  assert.equal(g.visit,null);
+  assert.notEqual(g.windRound,g.round);
+});
+test('valida os limites de cada controle ao vivo',()=>{
+  for (const key of ['macawChance','monkeyChance','jaguarChance','windChance']) {
+    for (const value of [0,1,100]) assert.ok(valid('eventRule',{key,value}));
+    for (const value of [-1,0.1,101,'10',true]) assert.ok(!valid('eventRule',{key,value}));
+  }
+  assert.ok(valid('eventRule',{key:'windRandom',value:true}));
+  assert.ok(!valid('eventRule',{key:'windRandom',value:1}));
+});
+
+test('todos os bichos podem seguir intervalos, sem depender da chance',()=>{
+  for (const kind of ['macaw','monkey','jaguar']) {
+    const g=setup(kind);
+    g.rules[kind+'Random']=false;
+    g.rules[kind+'Every']=2;
+    g.rules[kind+'Chance']=0;
+    g.forfeitTurn();
+    assert.equal(g.visit,null);
+    g.forfeitTurn();
+    assert.equal(g.visit.kind,kind);
+    if (g.friends) g.finishFriends();
+    g.forfeitTurn();
+    assert.equal(g.viewFor('0').exchange,null);
+    assert.equal(g.visit,null);
+    assert.ok(valid('eventRule',{key:kind+'Random',value:false}));
+    assert.ok(valid('eventRule',{key:kind+'Every',value:3}));
+    assert.ok(!valid('eventRule',{key:kind+'Every',value:21}));
+  }
+});
+test('intervalos coincidentes se alternam e precedem o sorteio',()=>{
+  const g=setup('macaw');
+  Object.assign(g.rules,{windEvery:1,macawRandom:false,macawEvery:1,monkey:true,monkeyChance:100});
+  for (const kind of ['wind','macaw','wind','macaw']) {
+    g.forfeitTurn();
+    assert.equal(g.windRound===g.round ? 'wind' : g.visit.kind,kind);
+  }
+});
+test('a troca de cartas iguais destaca apenas a cópia recebida',()=>{
+  const g=setup('jaguar',2);
+  g.forfeitTurn();
+  const [a,b]=g.players;
+  const received=b.hand[0];
+  a.hand[0].v=a.hand[1].v=received.v;
+  g.chooseSwap(a.id,a.hand[0].id);
+  g.chooseSwap(b.id,received.id);
+  const x=g.viewFor(a.id).exchange;
+  assert.equal(x.received,x.sent);
+  assert.equal(x.cardId,received.id);
 });
