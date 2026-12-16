@@ -34,8 +34,10 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 O anfitrião pode ajustar os eventos na sala ou durante a partida. Desmarcar um evento preserva o valor escolhido. Uma chance de 0% também desativa o evento.
 
 - Arara, macaco e onça começam com 11% cada quando ligados.
-- A ventania ocorre a cada 4 trocas de turno por padrão. O intervalo fixo tem prioridade. Na opção **Sortear por porcentagem**, a ventania entra no mesmo sorteio que os animais, inicialmente com 25%.
-- Há um sorteio por troca de turno sem ventania fixa nem troca de equipe. Só participam os eventos possíveis naquele momento. Se a soma for 70%, sobram 30% sem evento. Acima de 100%, as chances são proporcionais. Por exemplo, 80 e 40 viram aproximadamente 66,7% e 33,3%.
+- Todos os eventos têm dois modos de frequência. Em **Por turnos**, escolha de 1 a 20 trocas de turno desde o início da partida (0 desliga). Os intervalos sugeridos são 3 para arara, 4 para ventania, 5 para macaco e 6 para onça. Só a ventania começa nesse modo. Em **Porcentagem**, a chance inicial da ventania é de 25%.
+- Os intervalos têm prioridade sobre o sorteio. Quando coincidem, ocorre o evento fixo há mais tempo sem aparecer, com preferência inicial pela ventania em empates. O outro aguarda o próximo múltiplo do intervalo.
+- Depois da troca do macaco ou da onça, cada participante vê os números da carta que saiu e da que entrou na própria mão. A carta recebida fica marcada até a próxima troca de turno, mesmo se os números forem iguais.
+- Há um sorteio por troca de turno sem evento fixo nem troca de equipe. Só participam os eventos possíveis naquele momento. Se a soma for 70%, sobram 30% sem evento. Acima de 100%, as chances são proporcionais. Por exemplo, 80 e 40 viram aproximadamente 66,7% e 33,3%.
 - Alterações valem para os próximos eventos. Uma cena ou troca em curso termina normalmente.
 
 ## CI/CD

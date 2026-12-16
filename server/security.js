@@ -79,11 +79,11 @@ const schemas = {
       keys(v,['code','name','password']) && str(v.name,20) && optional(v.password,128)),
   chat: v => str(v,300),
   rules,
-  eventRule: v => keys(v,['key','value']) && (v.key === 'windEvery'
+  eventRule: v => keys(v,['key','value']) && (['windEvery','macawEvery','monkeyEvery','jaguarEvery'].includes(v.key)
     ? Number.isInteger(v.value) && v.value >= 0 && v.value <= 20
     : ['macawChance','monkeyChance','jaguarChance','windChance'].includes(v.key)
       ? Number.isInteger(v.value) && v.value >= 0 && v.value <= 100
-      : ['macaw','monkey','jaguar','wind','windRandom'].includes(v.key) && typeof v.value === 'boolean'),
+      : ['macaw','monkey','jaguar','wind','windRandom','macawRandom','monkeyRandom','jaguarRandom'].includes(v.key) && typeof v.value === 'boolean'),
   setPassword: v => str(v,128),
   seat: v => keys(v,['action','playerId']) && str(v.playerId,64) &&
     ['play','spectate','up','down','host','kick'].includes(v.action),

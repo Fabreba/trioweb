@@ -38,16 +38,27 @@ function exercise(room, visits) {
       check(chance.nextElementSibling.textContent === '65%','prévia da chance');
       chance.dispatchEvent(new Event('change',{bubbles:true}));
       check(window.sent.key === 'macawChance' && window.sent.value === 65,'chance da arara');
-      $('#eventList [data-event=windRandom]').click();
+      const setMode = (key,value) => {
+        const mode = $('#eventList [data-event='+key+']');
+        mode.value = String(value);
+        mode.dispatchEvent(new Event('change',{bubbles:true}));
+        check(window.sent.key === key && window.sent.value === value,'modo '+key);
+      };
+      setMode('macawRandom',false);
+      setMode('windRandom',true);
       check(window.sent.key === 'windRandom' && window.sent.value === true,'modo da ventania');
-      const custom = {...room.rules,windRandom:true,windChance:90,monkeyChance:90};
+      const custom = {...room.rules,windRandom:true,windChance:90,monkeyChance:90,macawRandom:false};
       window.handlers.room({...room,rules:custom});
       check($('#eventList [data-event=windChance]').value === '90' && fits($('#events')), 'chance da ventania');
+      const every = $('#eventList [data-event=macawEvery]');
+      every.value = '5';
+      every.dispatchEvent(new Event('change',{bubbles:true}));
+      check(window.sent.key === 'macawEvery' && window.sent.value === 5,'intervalo da arara');
       check($('.odds-summary').textContent.includes('proporcionais'),'ajuste proporcional');
       window.handlers.room({...room,rules:custom,hostId:'p0'});
       check($('#eventList [data-event=windChance]').disabled,'somente anfitrião');
       $('#events').close();
-      for (const [before, after] of visits) {
+      for (const [before, after, completed] of visits) {
         window.handlers.room({...room, game:before});
         const frame = {...room,game:after,scene:{kind:after.visit.kind,duration:2400,remaining:2400}};
         window.handlers.room(frame);
@@ -63,7 +74,16 @@ function exercise(room, visits) {
         const rect = $('.seat.me').getBoundingClientRect();
         check(rect.bottom <= innerHeight+1 && rect.height > 0, 'mão visível');
         if (after.visit.kind === 'macaw') check($('.visit svg') && box.textContent.includes(after.visit.hint), 'pista');
-        if (after.visit.kind === 'jaguar') check($('.mine [data-act^=swap]'), 'escolha secreta');
+        if (after.visit.kind === 'jaguar') {
+          check($('.mine [data-act^=swap]') && !$('.received'), 'escolha secreta');
+          window.handlers.room({...room,game:completed});
+        }
+        if (after.visit.kind !== 'macaw') {
+          const x = completed.exchange;
+          check($('.mine .received')?.dataset.cid === String(x.cardId),'identidade da carta recebida');
+          check(!$('.opp .received') && $('.swap-note').textContent === 'Saiu '+x.sent+' · Entrou '+x.received,'aviso da troca');
+          check(fits($('.game')), 'largura após troca');
+        }
       }
       check(!errors.length,errors.join(', '));
       parent.document.body.textContent = 'visitas-ok';
@@ -84,7 +104,9 @@ test('abertura e visitas no Chrome em celular e desktop', {timeout:45000}, t => 
     const g = new Game(players,{[kind]:true},()=>0);
     const before = g.viewFor(room.you);
     g.forfeitTurn();
-    return [before,g.viewFor(room.you)];
+    const after = g.viewFor(room.you);
+    if (g.friends) g.finishFriends();
+    return [before,after,g.viewFor(room.you)];
   });
   const assets = path.join(__dirname,'../public');
   for (const file of ['app.js','fx.js','style.css','fauna.svg','bird.svg','back.svg','grove.svg'])
