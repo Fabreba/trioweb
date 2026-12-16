@@ -81,7 +81,9 @@ const schemas = {
   rules,
   eventRule: v => keys(v,['key','value']) && (v.key === 'windEvery'
     ? Number.isInteger(v.value) && v.value >= 0 && v.value <= 20
-    : ['macaw','monkey','jaguar'].includes(v.key) && typeof v.value === 'boolean'),
+    : ['macawChance','monkeyChance','jaguarChance','windChance'].includes(v.key)
+      ? Number.isInteger(v.value) && v.value >= 0 && v.value <= 100
+      : ['macaw','monkey','jaguar','wind','windRandom'].includes(v.key) && typeof v.value === 'boolean'),
   setPassword: v => str(v,128),
   seat: v => keys(v,['action','playerId']) && str(v.playerId,64) &&
     ['play','spectate','up','down','host','kick'].includes(v.action),

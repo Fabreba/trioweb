@@ -29,6 +29,15 @@ As salas ficam na memória: se o servidor reiniciar, as salas abertas somem.
 - Simples: 3 trincas vencem. Picante: 2 trincas ligadas (soma ou diferença 5 no 1x1 e 7 nas demais partidas). A trinca desse número vence na hora.
 - Times (4 ou 6): parceiros frente a frente, trincas compartilhadas, troca secreta de 1 carta no início e quando o adversário pontua.
 
+## Eventos da mesa
+
+O anfitrião pode ajustar os eventos na sala ou durante a partida. Desmarcar um evento preserva o valor escolhido. Uma chance de 0% também desativa o evento.
+
+- Arara, macaco e onça começam com 11% cada quando ligados.
+- A ventania ocorre a cada 4 trocas de turno por padrão. O intervalo fixo tem prioridade. Na opção **Sortear por porcentagem**, a ventania entra no mesmo sorteio que os animais, inicialmente com 25%.
+- Há um sorteio por troca de turno sem ventania fixa nem troca de equipe. Só participam os eventos possíveis naquele momento. Se a soma for 70%, sobram 30% sem evento. Acima de 100%, as chances são proporcionais. Por exemplo, 80 e 40 viram aproximadamente 66,7% e 33,3%.
+- Alterações valem para os próximos eventos. Uma cena ou troca em curso termina normalmente.
+
 ## CI/CD
 
 - **CI:** o GitHub Actions (`.github/workflows/ci.yml`) roda os testes e um teste de fumaça do servidor a cada push na `main` e em todo pull request.

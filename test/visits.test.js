@@ -91,3 +91,41 @@ test('controle ao vivo aceita apenas as regras de eventos',()=>{
   assert.ok(!valid('eventRule',{key:'teams',value:true}));
   assert.ok(!valid('eventRule',{key:'monkey',value:1}));
 });
+
+test('um único sorteio respeita os quatro percentuais e a chance de não acontecer nada',()=>{
+  const counts = {macaw:0,monkey:0,jaguar:0,wind:0,none:0};
+  for (let i=0;i<100;i++) {
+    const g=setup('macaw');
+    Object.assign(g.rules,{monkey:true,jaguar:true,windRandom:true,windEvery:1,
+      macawChance:10,monkeyChance:15,jaguarChance:20,windChance:25});
+    g.rng=()=>(i+.5)/100;
+    g.forfeitTurn();
+    assert.ok(!(g.visit && g.windRound === g.round));
+    counts[g.windRound === g.round ? 'wind' : g.visit?.kind || 'none']++;
+  }
+  assert.deepEqual(counts,{macaw:10,monkey:15,jaguar:20,wind:25,none:30});
+});
+test('soma acima de 100 é proporcional e eventos a zero ficam fora',()=>{
+  const g=setup('macaw');
+  Object.assign(g.rules,{macawChance:0,monkey:true,monkeyChance:50,windRandom:true,windChance:100});
+  g.rng=()=>.33;
+  g.forfeitTurn();
+  assert.equal(g.visit.kind,'monkey');
+  g.rng=()=>.34;
+  g.forfeitTurn();
+  assert.equal(g.windRound,g.round);
+  g.rules.wind=false;
+  g.rules.monkey=false;
+  g.rng=()=>0;
+  g.forfeitTurn();
+  assert.equal(g.visit,null);
+  assert.notEqual(g.windRound,g.round);
+});
+test('valida os limites de cada controle ao vivo',()=>{
+  for (const key of ['macawChance','monkeyChance','jaguarChance','windChance']) {
+    for (const value of [0,1,100]) assert.ok(valid('eventRule',{key,value}));
+    for (const value of [-1,0.1,101,'10',true]) assert.ok(!valid('eventRule',{key,value}));
+  }
+  assert.ok(valid('eventRule',{key:'windRandom',value:true}));
+  assert.ok(!valid('eventRule',{key:'windRandom',value:1}));
+});

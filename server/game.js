@@ -21,6 +21,8 @@ const DEFAULT_RULES = {
   swapOnScore: true,       // times: adversários trocam de novo quando um time pontua
   cartada: false,
   macaw:false, monkey:false, jaguar:false,
+  macawChance:11, monkeyChance:11, jaguarChance:11,
+  wind:true, windRandom:false, windChance:25,
   windEvery: 4,            // trocas de turno entre ventanias, 0 desliga
   casual: false,           // casual friendly: cartas reveladas das mãos continuam visíveis (centro não)
 };
@@ -39,6 +41,10 @@ function sanitizeRules(input = {}) {
   if (input.mode === 'spicy' || input.mode === 'simple') r.mode = input.mode;
   r.cartada = input.cartada === true;
   for (const key of ['macaw','monkey','jaguar']) r[key] = input[key] === true;
+  r.wind = input.wind !== false;
+  r.windRandom = input.windRandom === true;
+  for (const key of ['macawChance','monkeyChance','jaguarChance','windChance'])
+    r[key] = clampInt(input[key], 0, 100, r[key]);
   r.windEvery = clampInt(input.windEvery, 0, 20, r.windEvery);
   r.teams = !!input.teams;
   r.maxNumber = clampInt(input.maxNumber, 4, 20, r.maxNumber);
@@ -349,9 +355,20 @@ class Game {
     if (this.rules.macaw && active.length) choices.push('macaw');
     if (this.rules.monkey && active.length === this.players.length && slots.length >= active.length) choices.push('monkey');
     if (this.rules.jaguar && active.length >= 2) choices.push('jaguar');
-    if (!choices.length || this.rng() >= 1/3) return;
+    if (this.rules.wind && this.rules.windRandom && slots.length >= 2) choices.push('wind');
+    // Um único sorteio. Até 100, a sobra é uma vez sem evento.
+    const weight = key => this.rules[key + 'Chance'];
+    const total = choices.reduce((sum,key) => sum + weight(key),0);
+    if (!total) return;
+    const roll = this.rng() * Math.max(100,total);
+    let limit = 0;
+    const kind = choices.find(key => {
+      limit += weight(key);
+      return roll < limit;
+    });
+    if (!kind) return;
+    if (kind === 'wind') return this.shuffleMiddle();
     const pick = list => list[Math.floor(this.rng()*list.length)];
-    const kind = pick(choices);
     this.visit = {kind, round:this.round};
     if (kind === 'macaw') {
       const pairs = new Set();
@@ -434,7 +451,7 @@ class Game {
   advance() {
     this.round++;
     const every = this.rules.windEvery;
-    if (every && this.round % every === 0) this.shuffleMiddle();
+    if (this.rules.wind && !this.rules.windRandom && every && this.round % every === 0) this.shuffleMiddle();
     do {
       this.turn = (this.turn + 1) % this.players.length;
     } while (this.skip.delete(this.current().id));

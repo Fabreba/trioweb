@@ -63,6 +63,14 @@ test('sala com senha, chat, regras e partida', {timeout:15000}, async (t) => {
   assert.equal(updated.rules.macaw,true);
   assert.equal(updated.game.rules.monkey,false);
   assert.equal(updated.turnDeadline,v.turnDeadline);
+  const odds = {key:'macawChance',value:0};
+  assert.equal((await call(b,'eventRule',odds)).ok,false);
+  const changedOdds = nextRoom(b);
+  assert.ok((await call(a,'eventRule',odds)).ok);
+  const synced = await changedOdds;
+  assert.equal(synced.game.rules.macawChance,0);
+  assert.equal(synced.rules.macawChance,0);
+  assert.equal(synced.turnDeadline,v.turnDeadline);
   const turnId = v.game.turn;
   const sockets = { [created.playerId]: a };
   const room = rooms.get(created.code);

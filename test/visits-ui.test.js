@@ -32,6 +32,20 @@ function exercise(room, visits) {
       check($('#events').open && fits($('#events')), 'largura do painel');
       $('#eventList [data-event=monkey]').click();
       check(window.sent.key === 'monkey' && window.sent.value === false, 'controle do anfitrião');
+      const chance = $('#eventList [data-event=macawChance]');
+      chance.value = '65';
+      chance.dispatchEvent(new Event('input',{bubbles:true}));
+      check(chance.nextElementSibling.textContent === '65%','prévia da chance');
+      chance.dispatchEvent(new Event('change',{bubbles:true}));
+      check(window.sent.key === 'macawChance' && window.sent.value === 65,'chance da arara');
+      $('#eventList [data-event=windRandom]').click();
+      check(window.sent.key === 'windRandom' && window.sent.value === true,'modo da ventania');
+      const custom = {...room.rules,windRandom:true,windChance:90,monkeyChance:90};
+      window.handlers.room({...room,rules:custom});
+      check($('#eventList [data-event=windChance]').value === '90' && fits($('#events')), 'chance da ventania');
+      check($('.odds-summary').textContent.includes('proporcionais'),'ajuste proporcional');
+      window.handlers.room({...room,rules:custom,hostId:'p0'});
+      check($('#eventList [data-event=windChance]').disabled,'somente anfitrião');
       $('#events').close();
       for (const [before, after] of visits) {
         window.handlers.room({...room, game:before});

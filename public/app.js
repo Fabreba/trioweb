@@ -40,7 +40,12 @@
   }
   function setHTML(el, html) {
     if (!el) return;
-    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+    if (el._html !== html) {
+      const focused = el.contains(document.activeElement) && document.activeElement.dataset.event;
+      el.innerHTML = html;
+      el._html = html;
+      if (focused) el.querySelector(`[data-event="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
+    }
   }
   function saveSession(s) {
     S.session = s;
@@ -172,7 +177,7 @@
       const name = getName(); if (!name) return;
       const wild = byId('wild').checked;
       const res = await emit('create', { name, password: byId('createPw').value,
-        rules:{macaw:wild,monkey:wild,jaguar:wild,windEvery:wild ? 4 : 0} });
+        rules:{macaw:wild,monkey:wild,jaguar:wild,wind:wild,windEvery:4} });
       if (res.ok) enterRoom(res);
     };
     document.getElementById('joinForm').onsubmit = async (e) => {
@@ -222,19 +227,39 @@
 
   function eventControls(rules, host) {
     const disabled = host ? '' : 'disabled';
-    return `<p class="muted">A cada troca de turno sem ventania ou troca de equipe, há 1 chance em 3 de aparecer um dos bichos disponíveis. ${host ? 'As mudanças valem para os próximos eventos.' : 'Só o anfitrião altera os eventos.'}</p>
-      ${Object.entries(visitors).map(([k,[name,desc,index]]) => `<label class="animal-row">
-        <i class="animal" style="--animal:${index}"></i><span>${name}<small>${desc}</small></span>
-        <input data-event="${k}" type="checkbox" ${rules[k] ? 'checked' : ''} ${disabled}></label>`).join('')}
-      <label class="animal-row"><i aria-hidden="true">🍃</i><span>Ventania<small>Embaralha o centro a cada 1 a 20 trocas de turno. Use 0 para desligar.</small></span>
-        <input data-event="windEvery" type="number" value="${rules.windEvery}" min="0" max="20" ${disabled}></label>`;
+    const entries = {...visitors,wind:['Ventania','Embaralha as cartas do centro.']};
+    const random = key => key !== 'wind' || rules.windRandom;
+    const total = Object.keys(entries).reduce((sum,k) =>
+      sum + (rules[k] && random(k) ? rules[k+'Chance'] : 0), 0);
+    const percent = n => n.toLocaleString('pt-BR',{maximumFractionDigits:1}) + '%';
+    const summary = total > 100
+      ? `A soma deu ${total}%. Veja as chances proporcionais abaixo.`
+      : `${100-total}% de chance de nenhum evento no sorteio com todos disponíveis.`;
+    return `<p class="muted">No máximo um evento por troca de turno. Só entram no sorteio os eventos possíveis com as cartas disponíveis. ${host ? 'Os ajustes valem a partir da próxima troca de turno.' : 'Só o anfitrião pode ajustar.'}</p>
+      <p class="odds-summary">${summary}</p>
+      ${Object.entries(entries).map(([k,[name,desc,index]]) => {
+        const chance = rules[k+'Chance'];
+        const off = !host || !rules[k] ? 'disabled' : '';
+        const icon = k === 'wind' ? '<i aria-hidden="true">🍃</i>' : `<i class="animal" style="--animal:${index}"></i>`;
+        return `<div class="event-choice">
+          <label class="animal-row">${icon}<span>${name}<small>${desc}</small></span>
+            <input data-event="${k}" type="checkbox" ${rules[k] ? 'checked' : ''} ${disabled}></label>
+          ${k === 'wind' ? `<label class="wind-mode"><input data-event="windRandom" type="checkbox" ${rules.windRandom ? 'checked' : ''} ${off}> Sortear por porcentagem</label>` : ''}
+          ${random(k) ? `<label class="event-odds">
+            <input data-event="${k}Chance" type="range" min="0" max="100" step="1" value="${chance}" aria-label="Chance de ${name} em porcentagem" ${off}>
+            <output>${chance}%</output></label>
+            ${total > 100 && rules[k] ? `<small>Chance proporcional com todos disponíveis · ${percent(100*chance/total)}</small>` : ''}`
+            : `<label class="wind-interval">A cada <input data-event="windEvery" type="number" value="${rules.windEvery}" min="0" max="20" ${off}> trocas de turno</label>
+            <small>O intervalo fixo tem prioridade sobre o sorteio. Use 0 para desligar.</small>`}
+        </div>`;
+      }).join('')}`;
   }
 
   function howToHTML() {
     return `<div class="panel how">
       <h2>Como jogar</h2>
       <p>Encontre três cartas iguais. Você pode combinar cartas do centro, da sua mão e de outras pessoas. O segredo é lembrar o que já apareceu.</p>
-      <p>Em <b>Eventos</b>, confira quais bichos podem visitar a mesa. O anfitrião pode ligar e desligar cada um durante a partida.</p>
+      <p>Em <b>Eventos</b>, confira quais bichos podem visitar a mesa. O anfitrião pode ajustar as chances de 0 a 100% durante a partida. A ventania também pode seguir um intervalo fixo.</p>
       <p>No 1x1, são 30 cartas de 1 a 10, com 10 para cada jogador e 10 no centro. Com 3 a 6 jogadores, são 36 cartas de 1 a 12. Há três de cada número nas regras padrão. Cada jogador recebe uma mão (ordenada da menor para a maior) e o resto fica virado no centro.</p>
       <p><b>Na sua vez</b>, revele cartas uma de cada vez. Cada revelação pode ser:</p>
       <ul><li>qualquer carta virada do <b>centro</b>;</li><li>a <b>menor</b> ou a <b>maior</b> carta da mão de qualquer jogador (inclusive a sua).</li></ul>
@@ -291,18 +316,25 @@
     </div>`;
     const roomEl = $app.querySelector('.room');
     document.getElementById('eventBtn').onclick = () => document.getElementById('events').showModal();
+    roomEl.addEventListener('input', e => {
+      if (e.target.matches('.event-odds input'))
+        e.target.nextElementSibling.textContent = e.target.value + '%';
+    });
     roomEl.addEventListener('change', async e => {
       const input = e.target, key = input.dataset.event;
       if (!key) return;
       const value = input.type === 'checkbox' ? input.checked : Number(input.value);
       if (!input.checkValidity() || input.value === '') {
         input.value = S.room.rules[key];
-        return toast('Escolha um número inteiro de 0 a 20.');
+        return toast('Escolha um número inteiro de 0 a ' + input.max + '.');
       }
       const result = await emit('eventRule',{key,value});
       if (!result.ok && input.isConnected) {
         if (input.type === 'checkbox') input.checked = S.room.rules[key];
-        else input.value = S.room.rules[key];
+        else {
+          input.value = S.room.rules[key];
+          if (input.type === 'range') input.nextElementSibling.textContent = input.value + '%';
+        }
       }
     });
     const rankButton = document.createElement('button');
